@@ -18,6 +18,16 @@ final class ResultMatchExhaustivenessRuleTest extends RuleTestCase
         return new ResultMatchExhaustivenessRule();
     }
 
+    public function testNarrowedResult(): void
+    {
+        $this->analyse([__DIR__ . '/../data/result-match-narrowed.php'], [
+            [
+                'Match expression on Result type is not exhaustive. Missing: Success.',
+                48,
+            ],
+        ]);
+    }
+
     public function testMissingFailure(): void
     {
         $this->analyse([__DIR__ . '/../data/result-match-invalid.php'], [

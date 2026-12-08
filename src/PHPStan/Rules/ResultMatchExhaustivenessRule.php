@@ -21,6 +21,7 @@ use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\ObjectType;
+use PHPStan\Type\Type;
 
 /**
  * Ensures match expressions on Result types are exhaustive.
@@ -47,8 +48,8 @@ final class ResultMatchExhaustivenessRule implements Rule
         }
 
         $errors = [];
-        foreach ($resultVariables as $varName) {
-            $error = $this->checkExhaustiveness($node, $scope, $varName);
+        foreach ($resultVariables as $varName => $entryType) {
+            $error = $this->checkExhaustiveness($node, $scope, $varName, $entryType);
             if ($error !== null) {
                 $errors[] = $error;
             }
@@ -58,7 +59,7 @@ final class ResultMatchExhaustivenessRule implements Rule
     }
 
     /**
-     * @return list<string>
+     * @return array<string, Type>
      */
     private function findResultVariables(Match_ $node, Scope $scope): array
     {
@@ -91,18 +92,18 @@ final class ResultMatchExhaustivenessRule implements Rule
 
                 $varName = $this->getExpressionKey($cond->expr);
                 if ($varName !== null) {
-                    $resultVars[$varName] = true;
+                    $resultVars[$varName] = $varType;
                 }
             }
         }
 
-        return array_keys($resultVars);
+        return $resultVars;
     }
 
-    private function checkExhaustiveness(Match_ $node, Scope $scope, string $varName): ?IdentifierRuleError
+    private function checkExhaustiveness(Match_ $node, Scope $scope, string $varName, Type $entryType): ?IdentifierRuleError
     {
-        $hasSuccess = false;
-        $hasFailure = false;
+        $hasSuccess = (new ObjectType(Success::class))->isSuperTypeOf($entryType)->no();
+        $hasFailure = (new ObjectType(Failure::class))->isSuperTypeOf($entryType)->no();
         $hasDefault = false;
         $reassigned = false;
 
