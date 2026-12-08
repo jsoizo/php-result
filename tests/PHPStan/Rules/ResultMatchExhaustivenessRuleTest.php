@@ -52,4 +52,14 @@ final class ResultMatchExhaustivenessRuleTest extends RuleTestCase
     {
         $this->analyse([__DIR__ . '/../data/result-match-valid.php'], []);
     }
+
+    public function testReassignment(): void
+    {
+        $this->analyse([__DIR__ . '/../data/result-match-reassignment.php'], [
+            [
+                'Cannot verify Result match exhaustiveness because $result is reassigned in an arm condition.',
+                17,
+            ],
+        ]);
+    }
 }

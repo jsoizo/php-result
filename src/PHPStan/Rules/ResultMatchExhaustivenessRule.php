@@ -8,9 +8,13 @@ use Jsoizo\Result\Failure;
 use Jsoizo\Result\Result;
 use Jsoizo\Result\Success;
 use PhpParser\Node;
+use PhpParser\Node\Expr\Assign;
+use PhpParser\Node\Expr\AssignOp;
+use PhpParser\Node\Expr\AssignRef;
 use PhpParser\Node\Expr\Instanceof_;
 use PhpParser\Node\Expr\Match_;
 use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Name;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\IdentifierRuleError;
@@ -100,14 +104,24 @@ final class ResultMatchExhaustivenessRule implements Rule
         $hasSuccess = false;
         $hasFailure = false;
         $hasDefault = false;
+        $reassigned = false;
 
         foreach ($node->arms as $arm) {
             if ($arm->conds === null) {
                 $hasDefault = true;
-                continue;
+                break;
             }
 
             foreach ($arm->conds as $cond) {
+                if ($reassigned || ($hasSuccess && $hasFailure)) {
+                    break;
+                }
+
+                if ($this->assignsVariable($cond, $varName)) {
+                    $reassigned = true;
+                    break;
+                }
+
                 if (!$cond instanceof Instanceof_) {
                     continue;
                 }
@@ -134,6 +148,14 @@ final class ResultMatchExhaustivenessRule implements Rule
             return null;
         }
 
+        if ($reassigned) {
+            return RuleErrorBuilder::message(
+                sprintf('Cannot verify Result match exhaustiveness because %s is reassigned in an arm condition.', $varName)
+            )
+                ->identifier('jsoizo.resultMatchNotExhaustive')
+                ->build();
+        }
+
         $missing = [];
         if (!$hasSuccess) {
             $missing[] = 'Success';
@@ -150,6 +172,30 @@ final class ResultMatchExhaustivenessRule implements Rule
         )
             ->identifier('jsoizo.resultMatchNotExhaustive')
             ->build();
+    }
+
+    private function assignsVariable(Node $node, string $varName): bool
+    {
+        if ($node instanceof FunctionLike) {
+            return false;
+        }
+
+        if (($node instanceof Assign || $node instanceof AssignOp || $node instanceof AssignRef)
+            && $this->getExpressionKey($node->var) === $varName
+        ) {
+            return true;
+        }
+
+        foreach ($node->getSubNodeNames() as $name) {
+            $children = $node->{$name};
+            foreach (is_array($children) ? $children : [$children] as $child) {
+                if ($child instanceof Node && $this->assignsVariable($child, $varName)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private function getExpressionKey(Node\Expr $expr): ?string
