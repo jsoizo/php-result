@@ -312,7 +312,7 @@ match (true) {
 
 Even when all cases are covered, PHPStan may report `Match expression does not handle remaining value: true`. This is because PHPStan doesn't use sealed class information for match exhaustiveness.
 
-To suppress this error, use the `@phpstan-ignore` comment:
+Use `@phpstan-ignore match.unhandled` for a `match (true)` whose conditions test both variants with `instanceof` against the same unchanged local variable, as shown below.
 
 ```php
 /** @phpstan-ignore match.unhandled (Result is sealed: Success|Failure) */
@@ -322,8 +322,8 @@ return match (true) {
 };
 ```
 
-The custom rule in this library ensures exhaustiveness, so it's safe to ignore `match.unhandled` for Result types.
-
 **Limitations:**
+
+If a condition directly reassigns the checked variable before the variant tests establish coverage, the rule reports that it cannot verify exhaustiveness.
 
 The custom rule tracks simple variables in `instanceof` match arms, such as `$result instanceof Success`. It intentionally does not check property fetches or method calls such as `$this->result instanceof Success` or `$this->getResult() instanceof Success`.
