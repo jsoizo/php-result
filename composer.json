@@ -47,7 +47,14 @@
         "analyse": "phpstan analyse --memory-limit=1G",
         "cs-check": "php-cs-fixer fix --dry-run --diff",
         "cs-fix": "php-cs-fixer fix",
-        "compat": "phpcs -p --standard=PHPCompatibility --runtime-set testVersion 8.1- src/"
+        "compat": "phpcs -p --standard=PHPCompatibility --runtime-set testVersion 8.1- src/",
+        "check:changelog": "php tools/check-changelog.php",
+        "check": [
+            "@check:changelog",
+            "@cs-check",
+            "@analyse",
+            "@test:coverage"
+        ]
     },
     "config": {
         "platform": {

@@ -55,3 +55,13 @@ function assignInArmBody(Result $result): Result
         $result instanceof Failure => $result,
     };
 }
+
+/** @param Result<int, string> $result */
+function assignInsideClosureInArmCondition(Result $result): string
+{
+    return match (true) {
+        $result instanceof Success => 'success',
+        (static fn (): bool => ($result = null) === null)() => 'closure',
+        $result instanceof Failure => 'failure',
+    };
+}

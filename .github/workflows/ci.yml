@@ -13,6 +13,9 @@ jobs:
       matrix:
         php: ['8.2', '8.3', '8.4']
         # PHP 8.5 is excluded until pestphp/pest dependencies (brianium/paratest) add support
+        include:
+          - php: '8.4'
+            coverage: true
 
     name: PHP ${{ matrix.php }}
 
@@ -23,7 +26,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          coverage: none
+          coverage: ${{ matrix.coverage && 'pcov' || 'none' }}
 
       - name: Get Composer cache directory
         id: composer-cache
@@ -47,7 +50,12 @@ jobs:
         run: composer analyse
 
       - name: Run tests
+        if: ${{ !matrix.coverage }}
         run: composer test
+
+      - name: Run tests with 100% coverage
+        if: ${{ matrix.coverage }}
+        run: composer test:coverage
 
   compatibility-check:
     runs-on: ubuntu-latest

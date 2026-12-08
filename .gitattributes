@@ -1,6 +1,7 @@
 * text=auto eol=lf
 
 /tests export-ignore
+/tools export-ignore
 /.github export-ignore
 /AGENTS.md export-ignore
 /phpunit.xml export-ignore
