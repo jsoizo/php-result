@@ -2,7 +2,7 @@
 
 /tests export-ignore
 /.github export-ignore
-/CLAUDE.md export-ignore
+/AGENTS.md export-ignore
 /phpunit.xml export-ignore
 /phpstan.neon export-ignore
 /.php-cs-fixer.dist.php export-ignore
