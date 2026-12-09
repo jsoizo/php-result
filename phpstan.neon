@@ -6,7 +6,7 @@ parameters:
     checkMissingCallableSignature: true
     phpVersion:
         min: 80100
-        max: 80499
+        max: 80599
     paths:
         - src
         - tests

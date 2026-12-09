@@ -21,7 +21,14 @@ composer require jsoizo/php-result
 
 ## Requirements
 
-The library runtime supports PHP 8.1+. The development and test tooling in this repository requires PHP 8.2+ because the locked Pest/PHPUnit toolchain requires PHP 8.2.
+The library requires PHP 8.1 or later.
+
+| PHP | How CI checks it |
+| --- | --- |
+| 8.3, 8.4, 8.5 | Runs the test suite |
+| 8.1, 8.2 | Checks syntax on PHP 8.1, and runs PHPCompatibility and PHPStan against PHP 8.1 |
+
+PHP 8.6 is not tested yet. To run the tests and tools in this repository, you need PHP 8.3 or later.
 
 ## Basic Usage
 
