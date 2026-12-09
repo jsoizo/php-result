@@ -6,6 +6,7 @@ use Jsoizo\Result\Failure;
 use Jsoizo\Result\Result;
 use Jsoizo\Result\ResultException;
 use Jsoizo\Result\Success;
+use PHPUnit\Framework\Assert;
 
 describe('Result::success', function (): void {
     it('creates Success instance', function (): void {
@@ -96,7 +97,7 @@ describe('Result::catch', function (): void {
             return;
         }
 
-        $this->fail('Expected LogicException to be rethrown');
+        Assert::fail('Expected LogicException to be rethrown');
     });
 });
 
