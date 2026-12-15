@@ -28,7 +28,7 @@
         "friendsofphp/php-cs-fixer": "^3.0",
         "pestphp/pest": "^4.0",
         "phpcompatibility/php-compatibility": "^10.0@alpha",
-        "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan": "^2.2.15",
         "squizlabs/php_codesniffer": "^4.0"
     },
     "autoload": {

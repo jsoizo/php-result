@@ -111,13 +111,14 @@ describe('Result::fromNullable', function (): void {
 
     it('does not invoke onNull for non-null value', function (): void {
         $calls = 0;
-        Result::fromNullable('value', function () use (&$calls): string {
+        $result = Result::fromNullable('value', function () use (&$calls): string {
             $calls++;
 
             return 'missing';
         });
 
         expect($calls)->toBe(0);
+        expect($result->getOrNull())->toBe('value');
     });
 
     it('returns Failure with produced error for null', function (): void {
@@ -129,13 +130,14 @@ describe('Result::fromNullable', function (): void {
 
     it('invokes onNull exactly once for null', function (): void {
         $calls = 0;
-        Result::fromNullable(null, function () use (&$calls): string {
+        $result = Result::fromNullable(null, function () use (&$calls): string {
             $calls++;
 
             return 'missing';
         });
 
         expect($calls)->toBe(1);
+        expect($result->getErrorOrNull())->toBe('missing');
     });
 
     it('treats falsy non-null values as Success', function (mixed $value): void {
@@ -491,7 +493,7 @@ describe('Result::accumulate2', function (): void {
     it('does not call transform when any Result is Failure', function (): void {
         $called = false;
         $validate = fn (int $x): Result => $x > 0 ? Result::success($x) : Result::failure('must be positive');
-        Result::accumulate2(
+        $result = Result::accumulate2(
             Result::success(1),
             $validate(-1),
             function (int $a, int $b) use (&$called): int {
@@ -502,6 +504,7 @@ describe('Result::accumulate2', function (): void {
         );
 
         expect($called)->toBeFalse();
+        expect($result->getErrorOrNull())->toBe(['must be positive']);
     });
 
     it('works with different value types', function (): void {

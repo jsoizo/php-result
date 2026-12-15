@@ -103,8 +103,7 @@ describe('Failure', function (): void {
 
         it('callback is not called', function (): void {
             $called = false;
-            // @phpstan-ignore method.resultUnused (Testing that callback is not called)
-            Result::failure('error')->map(function ($x) use (&$called): int {
+            $result = Result::failure('error')->map(function ($x) use (&$called): int {
                 $called = true;
 
                 // @phpstan-ignore return.never (Callback is never called on Failure)
@@ -112,6 +111,7 @@ describe('Failure', function (): void {
             });
 
             expect($called)->toBeFalse();
+            expect($result->getError())->toBe('error');
         });
     });
 
@@ -145,14 +145,14 @@ describe('Failure', function (): void {
 
         it('callback is not called', function (): void {
             $called = false;
-            // @phpstan-ignore method.resultUnused (Testing that callback is not called)
-            Result::failure('error')->flatMap(function ($x) use (&$called) {
+            $result = Result::failure('error')->flatMap(function ($x) use (&$called) {
                 $called = true;
 
                 return Result::success($x * 2);
             });
 
             expect($called)->toBeFalse();
+            expect($result->getErrorOrNull())->toBe('error');
         });
 
         it('preserves original Failure through chain', function (): void {

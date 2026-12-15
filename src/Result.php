@@ -31,6 +31,7 @@ abstract class Result
      * @param TValue $value The success value to wrap
      * @return Success<TValue, never> A Success instance containing the value
      */
+    #[\NoDiscard]
     public static function success(mixed $value): Success
     {
         /** @var Success<TValue, never> */
@@ -47,6 +48,7 @@ abstract class Result
      * @param TError $error The error value to wrap
      * @return Failure<never, TError> A Failure instance containing the error
      */
+    #[\NoDiscard]
     public static function failure(mixed $error): Failure
     {
         /** @var Failure<never, TError> */
@@ -97,6 +99,7 @@ abstract class Result
      * @param callable(): TError $onNull The function producing the error when the value is null
      * @return Result<TValue, TError> Success with the value, or Failure with the produced error
      */
+    #[\NoDiscard]
     public static function fromNullable(mixed $value, callable $onNull): Result
     {
         if ($value === null) {
@@ -129,6 +132,7 @@ abstract class Result
      * @return Result<TValue, TError>
      * @throws ResultException If $fn does not return a Generator, or the generator yields a non-Result value
      */
+    #[\NoDiscard]
     public static function binding(callable $fn): Result
     {
         $generator = $fn();
@@ -173,6 +177,7 @@ abstract class Result
      * @return Result<list<T1>, non-empty-list<E1>>
      * @throws ResultException If any element of $results is not a Result instance
      */
+    #[\NoDiscard]
     public static function accumulate(array $results): Result
     {
         $values = [];
@@ -215,6 +220,7 @@ abstract class Result
      * @return Result<list<T1>, E1>
      * @throws ResultException If any element of $results is not a Result instance
      */
+    #[\NoDiscard]
     public static function sequence(array $results): Result
     {
         $values = [];
@@ -253,6 +259,7 @@ abstract class Result
      * @param callable(T1, T2): U $transform
      * @return Result<U, non-empty-list<E1>>
      */
+    #[\NoDiscard]
     public static function accumulate2(Result $r1, Result $r2, callable $transform): Result
     {
         $errors = self::collectErrors($r1, $r2);
@@ -278,6 +285,7 @@ abstract class Result
      * @param callable(T1, T2, T3): U $transform
      * @return Result<U, non-empty-list<E1>>
      */
+    #[\NoDiscard]
     public static function accumulate3(Result $r1, Result $r2, Result $r3, callable $transform): Result
     {
         $errors = self::collectErrors($r1, $r2, $r3);
@@ -305,6 +313,7 @@ abstract class Result
      * @param callable(T1, T2, T3, T4): U $transform
      * @return Result<U, non-empty-list<E1>>
      */
+    #[\NoDiscard]
     public static function accumulate4(Result $r1, Result $r2, Result $r3, Result $r4, callable $transform): Result
     {
         $errors = self::collectErrors($r1, $r2, $r3, $r4);
@@ -334,6 +343,7 @@ abstract class Result
      * @param callable(T1, T2, T3, T4, T5): U $transform
      * @return Result<U, non-empty-list<E1>>
      */
+    #[\NoDiscard]
     public static function accumulate5(Result $r1, Result $r2, Result $r3, Result $r4, Result $r5, callable $transform): Result
     {
         $errors = self::collectErrors($r1, $r2, $r3, $r4, $r5);
@@ -365,6 +375,7 @@ abstract class Result
      * @param callable(T1, T2, T3, T4, T5, T6): U $transform
      * @return Result<U, non-empty-list<E1>>
      */
+    #[\NoDiscard]
     public static function accumulate6(Result $r1, Result $r2, Result $r3, Result $r4, Result $r5, Result $r6, callable $transform): Result
     {
         $errors = self::collectErrors($r1, $r2, $r3, $r4, $r5, $r6);
@@ -398,6 +409,7 @@ abstract class Result
      * @param callable(T1, T2, T3, T4, T5, T6, T7): U $transform
      * @return Result<U, non-empty-list<E1>>
      */
+    #[\NoDiscard]
     public static function accumulate7(Result $r1, Result $r2, Result $r3, Result $r4, Result $r5, Result $r6, Result $r7, callable $transform): Result
     {
         $errors = self::collectErrors($r1, $r2, $r3, $r4, $r5, $r6, $r7);
@@ -433,6 +445,7 @@ abstract class Result
      * @param callable(T1, T2, T3, T4, T5, T6, T7, T8): U $transform
      * @return Result<U, non-empty-list<E1>>
      */
+    #[\NoDiscard]
     public static function accumulate8(Result $r1, Result $r2, Result $r3, Result $r4, Result $r5, Result $r6, Result $r7, Result $r8, callable $transform): Result
     {
         $errors = self::collectErrors($r1, $r2, $r3, $r4, $r5, $r6, $r7, $r8);
@@ -470,6 +483,7 @@ abstract class Result
      * @param callable(T1, T2, T3, T4, T5, T6, T7, T8, T9): U $transform
      * @return Result<U, non-empty-list<E1>>
      */
+    #[\NoDiscard]
     public static function accumulate9(Result $r1, Result $r2, Result $r3, Result $r4, Result $r5, Result $r6, Result $r7, Result $r8, Result $r9, callable $transform): Result
     {
         $errors = self::collectErrors($r1, $r2, $r3, $r4, $r5, $r6, $r7, $r8, $r9);
@@ -506,6 +520,7 @@ abstract class Result
      * @phpstan-assert-if-false Failure<T, E> $this
      * @return bool True if this is a Success, false if this is a Failure
      */
+    #[\NoDiscard]
     abstract public function isSuccess(): bool;
 
     /**
@@ -515,6 +530,7 @@ abstract class Result
      * @phpstan-assert-if-false Success<T, E> $this
      * @return bool True if this is a Failure, false if this is a Success
      */
+    #[\NoDiscard]
     abstract public function isFailure(): bool;
 
     /**
@@ -527,6 +543,7 @@ abstract class Result
      * @param D $default The value to return if this is a Failure
      * @return T|D The success value or the default
      */
+    #[\NoDiscard]
     abstract public function getOrElse(mixed $default): mixed;
 
     /**
@@ -562,6 +579,7 @@ abstract class Result
      * @param callable(T): U $fn The transformation function
      * @return Result<U, E> A new Result with the transformed value, or the original Failure
      */
+    #[\NoDiscard]
     abstract public function map(callable $fn): Result;
 
     /**
@@ -574,6 +592,7 @@ abstract class Result
      * @param callable(E): E1 $fn The error transformation function
      * @return Result<T, E1> A new Result with the transformed error, or the original Success
      */
+    #[\NoDiscard]
     abstract public function mapError(callable $fn): Result;
 
     /**
@@ -588,6 +607,7 @@ abstract class Result
      * @param callable(T): Result<T1, E1> $fn The function returning a new Result
      * @return Result<T1, E|E1> The Result from the function, or the original Failure
      */
+    #[\NoDiscard]
     abstract public function flatMap(callable $fn): Result;
 
     /**
@@ -600,6 +620,7 @@ abstract class Result
      * @param D $default The value to return if this is a Success
      * @return E|D The error value or the default
      */
+    #[\NoDiscard]
     abstract public function getErrorOrElse(mixed $default): mixed;
 
     /**
@@ -648,6 +669,7 @@ abstract class Result
      * @param callable(E): T1 $fn The recovery function
      * @return Result<T|T1, never> A new Success with the recovered value, or the original Success
      */
+    #[\NoDiscard]
     abstract public function recover(callable $fn): Result;
 
     /**
@@ -662,6 +684,7 @@ abstract class Result
      * @param callable(E): Result<T1, E1> $fn The recovery function returning a new Result
      * @return Result<T|T1, E1> The Result from the function, or the original Success
      */
+    #[\NoDiscard]
     abstract public function recoverWith(callable $fn): Result;
 
     /**
@@ -696,6 +719,7 @@ abstract class Result
      *
      * @return T|null The success value or null
      */
+    #[\NoDiscard]
     abstract public function getOrNull(): mixed;
 
     /**
@@ -706,6 +730,7 @@ abstract class Result
      *
      * @return E|null The error value or null
      */
+    #[\NoDiscard]
     abstract public function getErrorOrNull(): mixed;
 
     /**
@@ -721,5 +746,6 @@ abstract class Result
      *         ? \Jsoizo\Result\Result<template-type<T, \Jsoizo\Result\Result, 'T'>, E|template-type<T, \Jsoizo\Result\Result, 'E'>>
      *         : Result<T, E>))
      */
+    #[\NoDiscard]
     abstract public function flatten(): Result;
 }
