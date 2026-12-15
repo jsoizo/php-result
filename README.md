@@ -4,7 +4,7 @@
 [![CI](https://github.com/jsoizo/php-result/actions/workflows/ci.yml/badge.svg)](https://github.com/jsoizo/php-result/actions/workflows/ci.yml)
 [![License](https://img.shields.io/packagist/l/jsoizo/php-result.svg)](https://packagist.org/packages/jsoizo/php-result)
 
-A type-safe Result type for PHP 8.1+ with PHPStan support.
+A type-safe Result type for PHP 8.3+ with PHPStan support.
 
 ## Features
 
@@ -21,14 +21,14 @@ composer require jsoizo/php-result
 
 ## Requirements
 
-The library requires PHP 8.1 or later.
+The library requires PHP 8.3 or later.
 
 | PHP | How CI checks it |
 | --- | --- |
 | 8.3, 8.4, 8.5 | Runs the test suite |
-| 8.1, 8.2 | Checks syntax on PHP 8.1, and runs PHPCompatibility and PHPStan against PHP 8.1 |
+| 8.3 and later | Runs PHPCompatibility for PHP 8.3 and later, and runs PHPStan for PHP 8.3 to 8.5 |
 
-PHP 8.6 is not tested yet. To run the tests and tools in this repository, you need PHP 8.3 or later.
+PHP 8.6 is not tested yet.
 
 ## Basic Usage
 

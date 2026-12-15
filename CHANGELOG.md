@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- Dropped support for PHP 8.1 and 8.2; the minimum supported version is now PHP 8.3
+
 ## [0.3.0] - 2026-07-03
 
 ### Added
