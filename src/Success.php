@@ -32,6 +32,7 @@ final class Success extends Result
      *
      * Always returns true for Success instances.
      */
+    #[\NoDiscard]
     public function isSuccess(): bool
     {
         return true;
@@ -42,6 +43,7 @@ final class Success extends Result
      *
      * Always returns false for Success instances.
      */
+    #[\NoDiscard]
     public function isFailure(): bool
     {
         return false;
@@ -56,6 +58,7 @@ final class Success extends Result
      * @param D $default The default value (ignored)
      * @return T The contained success value
      */
+    #[\NoDiscard]
     public function getOrElse(mixed $default): mixed
     {
         return $this->value;
@@ -96,6 +99,7 @@ final class Success extends Result
      * @param callable(T): U $fn The transformation function
      * @return Success<U, E> A new Success containing the transformed value
      */
+    #[\NoDiscard]
     public function map(callable $fn): Success
     {
         /** @var Success<U, E> */
@@ -111,6 +115,7 @@ final class Success extends Result
      * @param callable(E): F $fn The error transformation function (not called)
      * @return Success<T, F> This Success instance (type-widened for compatibility)
      */
+    #[\NoDiscard]
     public function mapError(callable $fn): Success
     {
         return $this;
@@ -126,6 +131,7 @@ final class Success extends Result
      * @param callable(T): Result<U, F> $fn The function returning a new Result
      * @return Result<U, F> The Result returned by the function
      */
+    #[\NoDiscard]
     public function flatMap(callable $fn): Result
     {
         return $fn($this->value);
@@ -140,6 +146,7 @@ final class Success extends Result
      * @param D $default The default value to return
      * @return D The default value
      */
+    #[\NoDiscard]
     public function getErrorOrElse(mixed $default): mixed
     {
         return $default;
@@ -196,6 +203,7 @@ final class Success extends Result
      * @param callable(E): T1 $fn The recovery function (not called)
      * @return Success<T, never> This Success instance
      */
+    #[\NoDiscard]
     public function recover(callable $fn): Success
     {
         return $this;
@@ -211,6 +219,7 @@ final class Success extends Result
      * @param callable(E): Result<T1, E1> $fn The recovery function (not called)
      * @return Success<T, never> This Success instance
      */
+    #[\NoDiscard]
     public function recoverWith(callable $fn): Success
     {
         return $this;
@@ -251,6 +260,7 @@ final class Success extends Result
      *
      * @return T The success value
      */
+    #[\NoDiscard]
     public function getOrNull(): mixed
     {
         return $this->value;
@@ -263,6 +273,7 @@ final class Success extends Result
      *
      * @return null Always null
      */
+    #[\NoDiscard]
     public function getErrorOrNull(): mixed
     {
         return null;
@@ -279,6 +290,7 @@ final class Success extends Result
      *         ? \Jsoizo\Result\Result<template-type<T, \Jsoizo\Result\Result, 'T'>, E|template-type<T, \Jsoizo\Result\Result, 'E'>>
      *         : Result<T, E>))
      */
+    #[\NoDiscard]
     public function flatten(): Result
     {
         if ($this->value instanceof Result) {

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `#[\NoDiscard]` on the factory methods except `Result::catch()`, on the transformations, and on `isSuccess()`, `isFailure()`, `getOrElse()`, `getOrNull()`, `getErrorOrElse()`, and `getErrorOrNull()`
+  - On PHP 8.5+, discarding their return value emits a warning
+
+### Changed
+- Code that discards the return value of a method marked with `#[\NoDiscard]` now fails PHPStan with `method.resultDiscarded` or `staticMethod.resultDiscarded`
+  - PHPStan reports these calls only at the versions and rule levels listed in [Discarded Return Values](README.md#discarded-return-values)
+  - `@phpstan-ignore`, `ignoreErrors`, and baselines cannot suppress these errors
+  - To fix the code, use the return value, assign it to a variable, or cast the call to `(void)` on PHP 8.5+
+  - Move a call made only for the side effects of its callable, such as `$result->flatMap(fn($x) => $repo->save($x));`, to `tap()`, `tapError()`, or `fold()`
+  - On PHP 8.5+, PHP emits the warning for a discarded return value before the method runs
+  - Under an error handler that turns warnings into exceptions, such as Laravel's default handler, a discarding call throws and its callable does not run
+
+### Removed
+- Dropped support for PHP 8.1 and 8.2; the minimum supported version is now PHP 8.3
+
 ## [0.3.0] - 2026-07-03
 
 ### Added

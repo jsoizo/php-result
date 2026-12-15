@@ -4,7 +4,7 @@
 [![CI](https://github.com/jsoizo/php-result/actions/workflows/ci.yml/badge.svg)](https://github.com/jsoizo/php-result/actions/workflows/ci.yml)
 [![License](https://img.shields.io/packagist/l/jsoizo/php-result.svg)](https://packagist.org/packages/jsoizo/php-result)
 
-A type-safe Result type for PHP 8.1+ with PHPStan support.
+A type-safe Result type for PHP 8.3+ with PHPStan support.
 
 ## Features
 
@@ -21,14 +21,14 @@ composer require jsoizo/php-result
 
 ## Requirements
 
-The library requires PHP 8.1 or later.
+The library requires PHP 8.3 or later.
 
 | PHP | How CI checks it |
 | --- | --- |
 | 8.3, 8.4, 8.5 | Runs the test suite |
-| 8.1, 8.2 | Checks syntax on PHP 8.1, and runs PHPCompatibility and PHPStan against PHP 8.1 |
+| 8.3 and later | Runs PHPCompatibility for PHP 8.3 and later, and runs PHPStan for PHP 8.3 to 8.5 |
 
-PHP 8.6 is not tested yet. To run the tests and tools in this repository, you need PHP 8.3 or later.
+PHP 8.6 is not tested yet.
 
 ## Basic Usage
 
@@ -233,6 +233,42 @@ $flat = $result->flatten();
 ```
 
 Calling `flatten()` on a non-nested Result keeps the original type.
+
+## Discarded Return Values
+
+These methods are marked with `#[\NoDiscard]`:
+
+- The factory methods, except `Result::catch()`
+- The transformations: `map()`, `mapError()`, `flatMap()`, `recover()`, `recoverWith()`, and `flatten()`
+- `isSuccess()`, `isFailure()`, `getOrElse()`, `getOrNull()`, `getErrorOrElse()`, and `getErrorOrNull()`
+
+These methods exist to produce their return value, so a call that discards it is most likely a bug. To run a callable only for its side effects, use `tap()`, `tapError()`, or `fold()`. On PHP 8.5 and later, a call that discards the return value emits a warning:
+
+```php
+$result->map(fn($x) => $x * 2);            // Warning on PHP 8.5+: the new Result is lost
+$doubled = $result->map(fn($x) => $x * 2); // OK
+```
+
+PHPStan reports the same calls as `method.resultDiscarded` and `staticMethod.resultDiscarded`. It reports discarded static method calls from rule level 0, and discarded instance method calls from rule level 2. PHPStan supports `#[\NoDiscard]` from version 2.1.28. Versions 2.1.32 to 2.2.14 report the calls only when they analyse for PHP 8.5 or later. Version 2.2.15 and later reports them whichever PHP version it analyses for. From version 2.1.32, you cannot suppress these errors with `@phpstan-ignore`, `ignoreErrors`, or a baseline.
+
+The other methods are not marked, because a call that discards their return value can still have a purpose:
+
+- `get()` throws on a Failure, and `getError()` throws on a Success, so either call can assert which case you have.
+- `getOr()` and `getErrorOr()` do the same with your own exception when the callable throws.
+- `Result::catch()` runs the callable and ignores its failure, like `try { ... } catch (\Throwable) {}`.
+- `fold()`, `tap()`, and `tapError()` can run their callables only for side effects.
+
+```php
+Result::catch(fn() => $cache->warm());                            // Runs warm() and ignores a failure
+$saved->getOr(fn(string $error) => throw new SaveFailed($error)); // Throws SaveFailed if $saved is a Failure
+```
+
+Sometimes you discard a return value on purpose. For example, a test that checks that `map()` does not call its callback on a Failure has no use for the new Result. If your code supports only PHP 8.5 and later, cast the call to `(void)`. If it also supports PHP 8.3 or 8.4, assign the return value to a variable, because `(void)` is a syntax error before PHP 8.5:
+
+```php
+(void) $failure->map($callback);     // PHP 8.5+ only
+$ignored = $failure->map($callback); // PHP 8.3+
+```
 
 ## PHPStan Integration
 

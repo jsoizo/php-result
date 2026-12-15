@@ -117,14 +117,14 @@ describe('Success', function (): void {
 
         it('callback is not called', function (): void {
             $called = false;
-            // @phpstan-ignore method.resultUnused (Testing that callback is not called)
-            Result::success(42)->mapError(function ($e) use (&$called): string {
+            $result = Result::success(42)->mapError(function ($e) use (&$called): string {
                 $called = true;
 
                 return 'changed';
             });
 
             expect($called)->toBeFalse();
+            expect($result->get())->toBe(42);
         });
     });
 
@@ -232,14 +232,14 @@ describe('Success', function (): void {
 
         it('callback is not called', function (): void {
             $called = false;
-            // @phpstan-ignore method.resultUnused (Testing that callback is not called)
-            Result::success(42)->recover(function ($e) use (&$called): int {
+            $result = Result::success(42)->recover(function ($e) use (&$called): int {
                 $called = true;
 
                 return 0;
             });
 
             expect($called)->toBeFalse();
+            expect($result->get())->toBe(42);
         });
     });
 
@@ -253,14 +253,14 @@ describe('Success', function (): void {
 
         it('callback is not called', function (): void {
             $called = false;
-            // @phpstan-ignore method.resultUnused (Testing that callback is not called)
-            Result::success(42)->recoverWith(function ($e) use (&$called) {
+            $result = Result::success(42)->recoverWith(function ($e) use (&$called) {
                 $called = true;
 
                 return Result::success(0);
             });
 
             expect($called)->toBeFalse();
+            expect($result->get())->toBe(42);
         });
     });
 
