@@ -409,4 +409,13 @@ describe('Failure', function (): void {
             expect($flat->getErrorOrElse(new RuntimeException('')))->toBe($exception);
         });
     });
+
+    describe('dynamic properties', function (): void {
+        it('throws Error on assignment', function (): void {
+            $result = Result::failure('error');
+
+            // @phpstan-ignore property.notFound (Testing that the class rejects dynamic properties)
+            expect(fn () => $result->extra = 1)->toThrow(Error::class);
+        });
+    });
 });

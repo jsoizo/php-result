@@ -373,4 +373,13 @@ describe('Success', function (): void {
             expect($flat->getOrElse(Result::success(0)))->toBeInstanceOf(Success::class);
         });
     });
+
+    describe('dynamic properties', function (): void {
+        it('throws Error on assignment', function (): void {
+            $result = Result::success('value');
+
+            // @phpstan-ignore property.notFound (Testing that the class rejects dynamic properties)
+            expect(fn () => $result->extra = 1)->toThrow(Error::class);
+        });
+    });
 });

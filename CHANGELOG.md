@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Move a call made only for the side effects of its callable, such as `$result->flatMap(fn($x) => $repo->save($x));`, to `tap()`, `tapError()`, or `fold()`
   - On PHP 8.5+, PHP emits the warning for a discarded return value before the method runs
   - Under an error handler that turns warnings into exceptions, such as Laravel's default handler, a discarding call throws and its callable does not run
+- `Result`, `Success`, and `Failure` are now readonly classes
+  - Assigning a dynamic property to a `Success` or a `Failure` now throws `Error` instead of emitting a deprecation
+  - A class that extends `Result` must now be declared `readonly`, or PHP fails to load it
+- Narrowed the native return types of `Success::isSuccess()` and `Failure::isFailure()` to `true`, of `Success::isFailure()` and `Failure::isSuccess()` to `false`, and of `Success::getErrorOrNull()` and `Failure::getOrNull()` to `null`
+  - PHPStan can report new errors, such as `if.alwaysTrue` and `deadCode.unreachable`, where it already knows that a value is a `Success` or a `Failure`
 
 ### Removed
 - Dropped support for PHP 8.1 and 8.2; the minimum supported version is now PHP 8.3

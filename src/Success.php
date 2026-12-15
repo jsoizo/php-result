@@ -15,7 +15,7 @@ namespace Jsoizo\Result;
  * @template-covariant E The type of the error value (unused, for type compatibility)
  * @extends Result<T, E>
  */
-final class Success extends Result
+final readonly class Success extends Result
 {
     /**
      * Creates a new Success instance with the given value.
@@ -23,7 +23,7 @@ final class Success extends Result
      * @param T $value The success value to store
      */
     public function __construct(
-        private readonly mixed $value,
+        private mixed $value,
     ) {
     }
 
@@ -33,7 +33,7 @@ final class Success extends Result
      * Always returns true for Success instances.
      */
     #[\NoDiscard]
-    public function isSuccess(): bool
+    public function isSuccess(): true
     {
         return true;
     }
@@ -44,7 +44,7 @@ final class Success extends Result
      * Always returns false for Success instances.
      */
     #[\NoDiscard]
-    public function isFailure(): bool
+    public function isFailure(): false
     {
         return false;
     }
@@ -270,11 +270,9 @@ final class Success extends Result
      * {@inheritDoc}
      *
      * For Success, returns null since there is no error value.
-     *
-     * @return null Always null
      */
     #[\NoDiscard]
-    public function getErrorOrNull(): mixed
+    public function getErrorOrNull(): null
     {
         return null;
     }
