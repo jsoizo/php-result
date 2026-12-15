@@ -19,7 +19,7 @@ namespace Jsoizo\Result;
  * @see Success
  * @see Failure
  */
-abstract class Result
+abstract readonly class Result
 {
     /**
      * Creates a Success instance containing the given value.
