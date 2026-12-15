@@ -72,3 +72,20 @@ jobs:
 
       - name: Run PHP 8.3 compatibility check
         run: composer compat
+
+  ci-result:
+    if: always()
+    needs: [test, compatibility-check]
+    runs-on: ubuntu-latest
+    name: CI Result
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "::error::A required job finished with '$result'"
+              exit 1
+            fi
+          done
