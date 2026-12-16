@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-17
+
 ### Added
 - `#[\NoDiscard]` on the factory methods except `Result::catch()`, on the transformations, and on `isSuccess()`, `isFailure()`, `getOrElse()`, `getOrNull()`, `getErrorOrElse()`, and `getErrorOrNull()`
   - On PHP 8.5+, discarding their return value emits a warning
