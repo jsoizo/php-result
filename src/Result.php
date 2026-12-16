@@ -210,9 +210,10 @@ abstract readonly class Result
     /**
      * Converts a list of Results into a Result containing a list of values, failing fast.
      *
-     * Iterates in input order and short-circuits on the first Failure, returning
-     * its error unwrapped. If every Result is a Success, returns a Success with
-     * values in input order. An empty list yields a Success with an empty list.
+     * Returns the error of the first Failure in input order, unwrapped. If every
+     * Result is a Success, returns a Success with values in input order. An empty
+     * list yields a Success with an empty list. Every element is checked to be a
+     * Result before the first Failure is returned.
      *
      * @template T1
      * @template E1
@@ -223,8 +224,6 @@ abstract readonly class Result
     #[\NoDiscard]
     public static function sequence(array $results): Result
     {
-        $values = [];
-
         foreach ($results as $result) {
             // @phpstan-ignore instanceof.alwaysTrue (guards list elements that violate the PHPDoc param type at runtime)
             if (!$result instanceof Result) {
@@ -232,7 +231,11 @@ abstract readonly class Result
                     'sequence() expects Result instances, got: ' . get_debug_type($result)
                 );
             }
+        }
 
+        $values = [];
+
+        foreach ($results as $result) {
             if ($result->isFailure()) {
                 return self::failure($result->getError());
             }

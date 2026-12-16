@@ -439,17 +439,17 @@ describe('Result::sequence', function (): void {
         expect($result->getErrorOrElse('fallback'))->toBe('first');
     });
 
-    it('short-circuits without inspecting elements after the first Failure', function (): void {
-        // @phpstan-ignore-next-line argument.type (Testing short-circuit before element validation)
-        $result = Result::sequence([Result::failure('boom'), 'not a result']);
-
-        expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->getErrorOrElse('fallback'))->toBe('boom');
-    });
-
     it('throws when an element is not a Result instance', function (): void {
         // @phpstan-ignore-next-line argument.type (Testing invalid list element)
         expect(fn () => Result::sequence([Result::success(1), 'oops']))->toThrow(
+            ResultException::class,
+            'sequence() expects Result instances, got: string'
+        );
+    });
+
+    it('throws when an element after the first Failure is not a Result instance', function (): void {
+        // @phpstan-ignore-next-line argument.type (Testing invalid list element)
+        expect(fn () => Result::sequence([Result::failure('boom'), 'oops']))->toThrow(
             ResultException::class,
             'sequence() expects Result instances, got: string'
         );

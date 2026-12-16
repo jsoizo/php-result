@@ -130,7 +130,7 @@ $result = Result::accumulate([
 // All Success → Success([name, age, email])
 // Any Failure → Failure(['Name required', 'Invalid email']) (non-empty-list of errors)
 
-// Sequence a list of Results into one, stopping at the first error
+// Sequence a list of Results into one, returning the first error
 $result = Result::sequence([
     loadConfig($path),
     connectDb($dsn),
@@ -150,7 +150,7 @@ $result = Result::accumulate3(
 // Any Failure → Failure(['Name required', 'Invalid email']) (non-empty-list of errors)
 ```
 
-Use `accumulate($results)` for a homogeneous list of same-typed Results; use `accumulate2()`–`accumulate9()` to combine differently-typed Results into one value via a transform function. Use `sequence($results)` when you want fail-fast semantics instead: validation → `accumulate` (report all errors), sequential composition → `sequence` (stop at the first failure, error type stays as-is).
+Use `accumulate($results)` for a homogeneous list of same-typed Results; use `accumulate2()`–`accumulate9()` to combine differently-typed Results into one value via a transform function. Use `sequence($results)` when you want fail-fast semantics instead: validation → `accumulate` (report all errors), all-or-nothing combination → `sequence` (return the first failure, error type stays as-is). Both methods receive Results that are already evaluated, so every call in the list runs. To skip the later steps after a failure, use `flatMap()` or `Result::binding()`.
 
 ## API
 
@@ -164,7 +164,7 @@ Use `accumulate($results)` for a homogeneous list of same-typed Results; use `ac
 | `Result::fromNullable($value, callable $onNull)` | Convert a nullable value into a Result |
 | `Result::binding(callable $fn)` | Monad comprehension using generators |
 | `Result::accumulate($results)` | Convert a list of Results into one Result, collecting all errors |
-| `Result::sequence($results)` | Convert a list of Results into one Result, stopping at the first error |
+| `Result::sequence($results)` | Convert a list of Results into one Result, returning the first error |
 | `Result::accumulate2($r1, ..., $transform)` | Combine 2 Results, collecting all errors |
 | `Result::accumulate3($r1, ..., $transform)` | Combine 3 Results, collecting all errors |
 | `Result::accumulate4($r1, ..., $transform)` | Combine 4 Results, collecting all errors |

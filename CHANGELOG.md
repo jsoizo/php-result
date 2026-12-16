@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Move a call made only for the side effects of its callable, such as `$result->flatMap(fn($x) => $repo->save($x));`, to `tap()`, `tapError()`, or `fold()`
   - On PHP 8.5+, PHP emits the warning for a discarded return value before the method runs
   - Under an error handler that turns warnings into exceptions, such as Laravel's default handler, a discarding call throws and its callable does not run
+- `Result::sequence()` now throws `ResultException` for a non-Result element anywhere in the list; before, it did not check the elements after the first Failure
 - `Result`, `Success`, and `Failure` are now readonly classes
   - Assigning a dynamic property to a `Success` or a `Failure` now throws `Error` instead of emitting a deprecation
   - A class that extends `Result` must now be declared `readonly`, or PHP fails to load it
