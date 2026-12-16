@@ -4,27 +4,6 @@ declare(strict_types=1);
 
 use Jsoizo\Result\Result;
 
-/**
- * @param Closure(): void $fn
- * @return list<array{int, string}>
- */
-function errorsRaisedBy(Closure $fn): array
-{
-    $errors = [];
-    set_error_handler(static function (int $level, string $message) use (&$errors): bool {
-        $errors[] = [$level, $message];
-
-        return true;
-    });
-    try {
-        $fn();
-    } finally {
-        restore_error_handler();
-    }
-
-    return $errors;
-}
-
 describe('#[\NoDiscard] at runtime', function (): void {
     // Discarding code lives in the excluded data directory because PHPStan's resultDiscarded errors cannot be ignored.
     /** @var array{map: Closure(Result<int, string>): void, get: Closure(Result<int, string>): void} $discard */

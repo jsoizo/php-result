@@ -5,11 +5,22 @@ declare(strict_types=1);
 namespace Jsoizo\Result;
 
 /**
- * A type-safe Result monad representing either a success value or an error.
+ * The outcome of an operation that can fail.
  *
- * Result is an abstract base class that encapsulates the outcome of an operation
- * that may fail. It provides a functional approach to error handling, avoiding
- * exceptions for expected failures while maintaining full type safety with PHPStan.
+ * A Result is a Success that holds a value or a Failure that holds an error.
+ * Return a Result instead of throwing when callers are expected to handle the
+ * failure.
+ *
+ * Example:
+ * ```php
+ * $parsePort = fn (string $input): Result => is_numeric($input)
+ *     ? Result::success((int) $input)
+ *     : Result::failure("not a number: $input");
+ *
+ * $next = $parsePort('8080')->map(fn (int $port) => $port + 1); // => Result::success(8081)
+ * $failed = $parsePort('http')->map(fn (int $port) => $port + 1); // => Result::failure('not a number: http')
+ * $port = $failed->getOrElse(80); // => 80
+ * ```
  *
  * @template-covariant T The type of the success value
  * @template-covariant E The type of the error value
@@ -22,14 +33,11 @@ namespace Jsoizo\Result;
 abstract readonly class Result
 {
     /**
-     * Creates a Success instance containing the given value.
+     * Creates a Success that holds the given value.
      *
-     * Use this factory method to wrap a successful computation result.
-     * The error type is set to 'never' since a Success can never contain an error.
-     *
-     * @template TValue The type of the success value
-     * @param TValue $value The success value to wrap
-     * @return Success<TValue, never> A Success instance containing the value
+     * @template TValue
+     * @param TValue $value
+     * @return Success<TValue, never>
      */
     #[\NoDiscard]
     public static function success(mixed $value): Success
@@ -39,14 +47,11 @@ abstract readonly class Result
     }
 
     /**
-     * Creates a Failure instance containing the given error.
+     * Creates a Failure that holds the given error.
      *
-     * Use this factory method to represent a failed computation.
-     * The success type is set to 'never' since a Failure can never contain a value.
-     *
-     * @template TError The type of the error value
-     * @param TError $error The error value to wrap
-     * @return Failure<never, TError> A Failure instance containing the error
+     * @template TError
+     * @param TError $error
+     * @return Failure<never, TError>
      */
     #[\NoDiscard]
     public static function failure(mixed $error): Failure
@@ -56,20 +61,27 @@ abstract readonly class Result
     }
 
     /**
-     * Executes a callable and captures any thrown exception as a Failure.
+     * Calls $fn and returns what $fn returns in a Success, or the Throwable that $fn throws in a Failure.
      *
-     * This method wraps potentially throwing code in a try-catch block,
-     * returning a Success with the result if no exception is thrown,
-     * or a Failure containing the caught Throwable otherwise.
+     * By default every Throwable is captured, including Error. With $exceptionClass,
+     * only instances of that class or interface are captured.
      *
-     * Passing $exceptionClass captures only that class (and its subclasses)
-     * and narrows the error type accordingly; any other Throwable is rethrown.
+     * Example:
+     * ```php
+     * $decode = fn (string $json): Result => Result::catch(
+     *     fn () => json_decode($json, associative: true, flags: JSON_THROW_ON_ERROR),
+     *     \JsonException::class,
+     * );
      *
-     * @template TValue The return type of the callable
-     * @template TException of \Throwable = \Throwable The exception class to capture
-     * @param callable(): TValue $fn The callable to execute
-     * @param class-string<TException> $exceptionClass The exception class to capture as a Failure
-     * @return Result<TValue, TException> Success with the return value, or Failure with the exception
+     * $data = $decode('{"id": 1}'); // => Result::success(['id' => 1])
+     * $caught = $decode('{')->getErrorOrNull() instanceof \JsonException; // => true
+     * ```
+     *
+     * @template TValue
+     * @template TException of \Throwable = \Throwable
+     * @param callable(): TValue $fn
+     * @param class-string<TException> $exceptionClass
+     * @return Result<TValue, TException>
      * @throws \Throwable If the thrown exception is not an instance of $exceptionClass
      */
     public static function catch(callable $fn, string $exceptionClass = \Throwable::class): Result
@@ -86,18 +98,26 @@ abstract readonly class Result
     }
 
     /**
-     * Converts a nullable value into a Result.
+     * Returns $value in a Success, or the error that $onNull returns in a Failure if $value is null.
      *
-     * If the value is null, calls $onNull to produce the error and returns a
-     * Failure. Otherwise returns a Success with the value. Only null is treated
-     * as absence: falsy values such as '', 0, false and [] become Success.
-     * The error is produced lazily, so $onNull is never called on the non-null path.
+     * Only null counts as absent. Falsy values such as '', 0, false, and [] become a
+     * Success.
      *
-     * @template TValue The type of the non-null value
-     * @template TError The type of the error value
-     * @param TValue|null $value The nullable value to convert
-     * @param callable(): TError $onNull The function producing the error when the value is null
-     * @return Result<TValue, TError> Success with the value, or Failure with the produced error
+     * Example:
+     * ```php
+     * $ages = ['bob' => 0];
+     * $find = fn (string $name): ?int => $ages[$name] ?? null;
+     * $notFound = fn () => 'no such user';
+     *
+     * $bob = Result::fromNullable($find('bob'), $notFound); // => Result::success(0)
+     * $carol = Result::fromNullable($find('carol'), $notFound); // => Result::failure('no such user')
+     * ```
+     *
+     * @template TValue
+     * @template TError
+     * @param TValue|null $value
+     * @param callable(): TError $onNull
+     * @return Result<TValue, TError>
      */
     #[\NoDiscard]
     public static function fromNullable(mixed $value, callable $onNull): Result
@@ -110,24 +130,30 @@ abstract readonly class Result
     }
 
     /**
-     * Enables monad comprehension syntax using generators.
+     * Runs the generator that $fn returns until it returns or yields a Failure.
      *
-     * This method allows chaining multiple Result-returning operations in an
-     * imperative style, avoiding deeply nested flatMap calls. Each `yield`
-     * unwraps a Result value, and if any Result is a Failure, the entire
-     * binding short-circuits and returns that Failure.
+     * Inside the generator, a yield of a Success evaluates to its value. The first
+     * yield of a Failure stops the generator, and binding() returns that Failure.
+     * If no Failure is yielded, binding() returns what the generator returns in a
+     * Success. Use it to write a chain of flatMap() calls as sequential code.
      *
-     * Usage:
+     * Example:
      * ```php
-     * $result = Result::binding(function() {
-     *     $x = yield $resultA; // unwraps Success or short-circuits on Failure
-     *     $y = yield $resultB;
-     *     return $x + $y;
+     * $half = fn (int $n): Result => $n % 2 === 0 ? Result::success(intdiv($n, 2)) : Result::failure("$n is odd");
+     * $quarter = fn (int $n): Result => Result::binding(function () use ($half, $n) {
+     *     $a = yield $half($n);
+     *     assert(is_int($a)); // PHPStan types a yielded value as mixed
+     *     $b = yield $half($a); // stops here if $a is odd
+     *
+     *     return $b;
      * });
+     *
+     * $ok = $quarter(12); // => Result::success(3)
+     * $stopped = $quarter(6); // => Result::failure('3 is odd')
      * ```
      *
-     * @template TValue The return type of the generator
-     * @template TError The error type
+     * @template TValue
+     * @template TError
      * @param callable(): \Generator<int, Result<mixed, TError>, mixed, TValue> $fn
      * @return Result<TValue, TError>
      * @throws ResultException If $fn does not return a Generator, or the generator yields a non-Result value
@@ -165,11 +191,18 @@ abstract readonly class Result
     }
 
     /**
-     * Converts a list of Results into a Result containing a list of values.
+     * Converts a list of Results into one Result, collecting every error.
      *
-     * Collects every error instead of short-circuiting. If every Result is a
-     * Success, returns a Success with values in input order. If any Result is a
-     * Failure, returns a Failure with all errors in input order.
+     * Returns a Success with the values in input order if every Result is a Success.
+     * Otherwise returns a Failure with all the errors in input order. An empty list
+     * gives a Success with an empty list.
+     *
+     * Example:
+     * ```php
+     * $valid = Result::accumulate([Result::success(1), Result::success(2)]); // => Result::success([1, 2])
+     * $invalid = Result::accumulate([Result::success(1), Result::failure('a'), Result::failure('b')]);
+     * // => Result::failure(['a', 'b'])
+     * ```
      *
      * @template T1
      * @template E1
@@ -208,18 +241,25 @@ abstract readonly class Result
     }
 
     /**
-     * Converts a list of Results into a Result containing a list of values, failing fast.
+     * Converts a list of Results into one Result, returning the first error.
      *
-     * Returns the error of the first Failure in input order, unwrapped. If every
-     * Result is a Success, returns a Success with values in input order. An empty
-     * list yields a Success with an empty list. Every element is checked to be a
-     * Result before the first Failure is returned.
+     * Returns a Success with the values in input order if every Result is a Success.
+     * Otherwise returns a Failure with the error of the first Failure in input order.
+     * An empty list gives a Success with an empty list. Use accumulate() to get
+     * every error instead.
+     *
+     * Example:
+     * ```php
+     * $valid = Result::sequence([Result::success(1), Result::success(2)]); // => Result::success([1, 2])
+     * $invalid = Result::sequence([Result::success(1), Result::failure('a'), Result::failure('b')]);
+     * // => Result::failure('a')
+     * ```
      *
      * @template T1
      * @template E1
      * @param list<Result<T1, E1>> $results
      * @return Result<list<T1>, E1>
-     * @throws ResultException If any element of $results is not a Result instance
+     * @throws ResultException If any element of $results is not a Result instance, including one after the first Failure
      */
     #[\NoDiscard]
     public static function sequence(array $results): Result
@@ -247,11 +287,21 @@ abstract readonly class Result
     }
 
     /**
-     * Combines two Results, collecting all errors on failure.
+     * Combines two Results with $transform, collecting every error.
      *
-     * Evaluates all Results without short-circuiting. If all are Success,
-     * applies the transform function to their values and returns a Success.
-     * If any are Failure, collects all errors into a non-empty list.
+     * If both are Success, calls $transform with their values in argument order and
+     * returns what $transform returns in a Success. Otherwise returns a Failure with
+     * the errors in argument order, and $transform is not called.
+     *
+     * Example:
+     * ```php
+     * $describe = fn (string $name, int $age) => "$name ($age)";
+     *
+     * $label = Result::accumulate2(Result::success('Alice'), Result::success(30), $describe);
+     * // => Result::success('Alice (30)')
+     * $errors = Result::accumulate2(Result::failure('no name'), Result::failure('no age'), $describe);
+     * // => Result::failure(['no name', 'no age'])
+     * ```
      *
      * @template T1
      * @template T2
@@ -275,7 +325,9 @@ abstract readonly class Result
     }
 
     /**
-     * Combines three Results, collecting all errors on failure.
+     * Combines three Results with $transform, collecting every error.
+     *
+     * Works like accumulate2().
      *
      * @template T1
      * @template T2
@@ -301,7 +353,9 @@ abstract readonly class Result
     }
 
     /**
-     * Combines four Results, collecting all errors on failure.
+     * Combines four Results with $transform, collecting every error.
+     *
+     * Works like accumulate2().
      *
      * @template T1
      * @template T2
@@ -329,7 +383,9 @@ abstract readonly class Result
     }
 
     /**
-     * Combines five Results, collecting all errors on failure.
+     * Combines five Results with $transform, collecting every error.
+     *
+     * Works like accumulate2().
      *
      * @template T1
      * @template T2
@@ -359,7 +415,9 @@ abstract readonly class Result
     }
 
     /**
-     * Combines six Results, collecting all errors on failure.
+     * Combines six Results with $transform, collecting every error.
+     *
+     * Works like accumulate2().
      *
      * @template T1
      * @template T2
@@ -391,7 +449,9 @@ abstract readonly class Result
     }
 
     /**
-     * Combines seven Results, collecting all errors on failure.
+     * Combines seven Results with $transform, collecting every error.
+     *
+     * Works like accumulate2().
      *
      * @template T1
      * @template T2
@@ -425,7 +485,9 @@ abstract readonly class Result
     }
 
     /**
-     * Combines eight Results, collecting all errors on failure.
+     * Combines eight Results with $transform, collecting every error.
+     *
+     * Works like accumulate2().
      *
      * @template T1
      * @template T2
@@ -461,7 +523,9 @@ abstract readonly class Result
     }
 
     /**
-     * Combines nine Results, collecting all errors on failure.
+     * Combines nine Results with $transform, collecting every error.
+     *
+     * Works like accumulate2().
      *
      * @template T1
      * @template T2
@@ -517,231 +581,249 @@ abstract readonly class Result
     }
 
     /**
-     * Checks whether this Result is a Success.
+     * Returns true if this is a Success.
      *
      * @phpstan-assert-if-true Success<T, E> $this
      * @phpstan-assert-if-false Failure<T, E> $this
-     * @return bool True if this is a Success, false if this is a Failure
+     * @return bool
      */
     #[\NoDiscard]
     abstract public function isSuccess(): bool;
 
     /**
-     * Checks whether this Result is a Failure.
+     * Returns true if this is a Failure.
      *
      * @phpstan-assert-if-true Failure<T, E> $this
      * @phpstan-assert-if-false Success<T, E> $this
-     * @return bool True if this is a Failure, false if this is a Success
+     * @return bool
      */
     #[\NoDiscard]
     abstract public function isFailure(): bool;
 
     /**
-     * Returns the success value, or the given default if this is a Failure.
+     * Returns the success value, or $default if this is a Failure.
      *
-     * Provides a safe way to extract the value without risking exceptions.
-     * For Success, returns the contained value. For Failure, returns the default.
+     * $default is evaluated before the call. Use getOr() to compute the fallback
+     * only for a Failure.
      *
      * @template D
-     * @param D $default The value to return if this is a Failure
-     * @return T|D The success value or the default
+     * @param D $default
+     * @return T|D
      */
     #[\NoDiscard]
     abstract public function getOrElse(mixed $default): mixed;
 
     /**
-     * Returns the success value, or computes a fallback from the error if this is a Failure.
-     *
-     * Unlike getOrElse(), the fallback is evaluated lazily: the callable is only
-     * invoked for Failure, and it receives the error value to build the fallback.
+     * Returns the success value, or what $fn returns for the error if this is a Failure.
      *
      * @template T1
-     * @param callable(E): T1 $fn The fallback function receiving the error value
-     * @return T|T1 The success value or the computed fallback
+     * @param callable(E): T1 $fn
+     * @return T|T1
      */
     abstract public function getOr(callable $fn): mixed;
 
     /**
-     * Returns the success value, or throws an exception if this is a Failure.
+     * Returns the success value, or throws if this is a Failure.
      *
-     * For Success, returns the contained value. For Failure, throws the error
-     * if it is a Throwable, or wraps it in a ResultException otherwise.
+     * A Failure throws its error if the error is a Throwable, or a ResultException
+     * otherwise.
      *
-     * @return T The success value
-     * @throws \Throwable
+     * @return T
+     * @throws \Throwable If this is a Failure
      */
     abstract public function get(): mixed;
 
     /**
-     * Transforms the success value using the given function.
+     * Calls $fn with the success value and returns what $fn returns in a Success.
      *
-     * If this is a Success, applies the function to the value and wraps the result
-     * in a new Success. If this is a Failure, returns the Failure unchanged.
+     * A Failure is returned unchanged, and $fn is not called.
      *
-     * @template U The type of the transformed value
-     * @param callable(T): U $fn The transformation function
-     * @return Result<U, E> A new Result with the transformed value, or the original Failure
+     * @template U
+     * @param callable(T): U $fn
+     * @return Result<U, E>
      */
     #[\NoDiscard]
     abstract public function map(callable $fn): Result;
 
     /**
-     * Transforms the error value using the given function.
+     * Calls $fn with the error and returns what $fn returns in a Failure.
      *
-     * If this is a Failure, applies the function to the error and wraps the result
-     * in a new Failure. If this is a Success, returns the Success unchanged.
+     * A Success is returned unchanged, and $fn is not called.
      *
-     * @template E1 The type of the transformed error
-     * @param callable(E): E1 $fn The error transformation function
-     * @return Result<T, E1> A new Result with the transformed error, or the original Success
+     * @template E1
+     * @param callable(E): E1 $fn
+     * @return Result<T, E1>
      */
     #[\NoDiscard]
     abstract public function mapError(callable $fn): Result;
 
     /**
-     * Chains a Result-returning operation on the success value.
+     * Calls $fn with the success value and returns the Result that $fn returns.
      *
-     * If this is a Success, applies the function to the value and returns the
-     * resulting Result directly (without wrapping). If this is a Failure,
-     * returns the Failure unchanged.
+     * A Failure is returned unchanged, and $fn is not called. Use it to chain
+     * operations that can each fail.
      *
-     * @template T1 The success type of the resulting Result
-     * @template E1 The error type of the resulting Result
-     * @param callable(T): Result<T1, E1> $fn The function returning a new Result
-     * @return Result<T1, E|E1> The Result from the function, or the original Failure
+     * Example:
+     * ```php
+     * $parse = fn (string $s): Result => is_numeric($s)
+     *     ? Result::success((int) $s)
+     *     : Result::failure("not a number: $s");
+     * $even = fn (int $n): Result => $n % 2 === 0 ? Result::success($n) : Result::failure("$n is odd");
+     *
+     * $ok = $parse('4')->flatMap($even); // => Result::success(4)
+     * $odd = $parse('5')->flatMap($even); // => Result::failure('5 is odd')
+     * $invalid = $parse('five')->flatMap($even); // => Result::failure('not a number: five')
+     * ```
+     *
+     * @template T1
+     * @template E1
+     * @param callable(T): Result<T1, E1> $fn
+     * @return Result<T1, E|E1>
      */
     #[\NoDiscard]
     abstract public function flatMap(callable $fn): Result;
 
     /**
-     * Returns the error value, or the given default if this is a Success.
+     * Returns the error, or $default if this is a Success.
      *
-     * Provides a safe way to extract the error without risking exceptions.
-     * For Failure, returns the contained error. For Success, returns the default.
+     * $default is evaluated before the call. Use getErrorOr() to compute the
+     * fallback only for a Success.
      *
      * @template D
-     * @param D $default The value to return if this is a Success
-     * @return E|D The error value or the default
+     * @param D $default
+     * @return E|D
      */
     #[\NoDiscard]
     abstract public function getErrorOrElse(mixed $default): mixed;
 
     /**
-     * Returns the error value, or computes a fallback from the success value if this is a Success.
-     *
-     * Unlike getErrorOrElse(), the fallback is evaluated lazily: the callable is only
-     * invoked for Success, and it receives the success value to build the fallback.
+     * Returns the error, or what $fn returns for the success value if this is a Success.
      *
      * @template E1
-     * @param callable(T): E1 $fn The fallback function receiving the success value
-     * @return E|E1 The error value or the computed fallback
+     * @param callable(T): E1 $fn
+     * @return E|E1
      */
     abstract public function getErrorOr(callable $fn): mixed;
 
     /**
-     * Returns the error value, or throws an exception if this is a Success.
+     * Returns the error, or throws a ResultException if this is a Success.
      *
-     * For Failure, returns the contained error. For Success, throws a ResultException
-     * since attempting to get an error from a successful result is a programming error.
-     *
-     * @return E The error value
+     * @return E
      * @throws ResultException If this is a Success
      */
     abstract public function getError(): mixed;
 
     /**
-     * Applies one of two functions depending on whether this is a Success or Failure.
+     * Calls $onFailure with the error or $onSuccess with the success value, and returns what that callback returns.
      *
-     * This method allows handling both cases in a single expression, transforming
-     * the Result into a single value of type U. Both callbacks must return the same type.
+     * The other callback is not called.
      *
-     * @template U The return type of both callbacks
-     * @param callable(E): U $onFailure Function to apply if this is a Failure
-     * @param callable(T): U $onSuccess Function to apply if this is a Success
-     * @return U The result of applying the appropriate function
+     * Example:
+     * ```php
+     * $onFailure = fn (string $error) => "failed: $error";
+     * $onSuccess = fn (int $value) => "got $value";
+     *
+     * $ok = Result::success(42)->fold($onFailure, $onSuccess); // => 'got 42'
+     * $failed = Result::failure('timeout')->fold($onFailure, $onSuccess); // => 'failed: timeout'
+     * ```
+     *
+     * @template U
+     * @param callable(E): U $onFailure
+     * @param callable(T): U $onSuccess
+     * @return U
      */
     abstract public function fold(callable $onFailure, callable $onSuccess): mixed;
 
     /**
-     * Recovers from a Failure by transforming the error into a success value.
+     * Calls $fn with the error and returns what $fn returns in a Success.
      *
-     * If this is a Failure, applies the function to the error and wraps the result
-     * in a new Success. If this is a Success, returns the Success unchanged.
+     * A Success is returned unchanged, and $fn is not called.
      *
-     * @template T1 The type of the recovery value
-     * @param callable(E): T1 $fn The recovery function
-     * @return Result<T|T1, never> A new Success with the recovered value, or the original Success
+     * @template T1
+     * @param callable(E): T1 $fn
+     * @return Result<T|T1, never>
      */
     #[\NoDiscard]
     abstract public function recover(callable $fn): Result;
 
     /**
-     * Recovers from a Failure by transforming the error into a new Result.
+     * Calls $fn with the error and returns the Result that $fn returns.
      *
-     * If this is a Failure, applies the function to the error and returns the
-     * resulting Result directly. If this is a Success, returns the Success unchanged.
-     * This allows chaining fallback operations or changing the error type.
+     * A Success is returned unchanged, and $fn is not called. Use it to try a
+     * fallback that can itself fail, or to change the error type.
      *
-     * @template T1 The success type of the resulting Result
-     * @template E1 The error type of the resulting Result
-     * @param callable(E): Result<T1, E1> $fn The recovery function returning a new Result
-     * @return Result<T|T1, E1> The Result from the function, or the original Success
+     * Example:
+     * ```php
+     * $fromCache = fn (string $error): Result => $error === 'timeout'
+     *     ? Result::success('cached')
+     *     : Result::failure("no fallback for $error");
+     *
+     * $recovered = Result::failure('timeout')->recoverWith($fromCache); // => Result::success('cached')
+     * $failed = Result::failure('denied')->recoverWith($fromCache); // => Result::failure('no fallback for denied')
+     * ```
+     *
+     * @template T1
+     * @template E1
+     * @param callable(E): Result<T1, E1> $fn
+     * @return Result<T|T1, E1>
      */
     #[\NoDiscard]
     abstract public function recoverWith(callable $fn): Result;
 
     /**
-     * Executes a side effect with the success value without modifying the Result.
+     * Calls $fn with the success value and returns the Result unchanged.
      *
-     * If this is a Success, calls the function with the value and returns the
-     * same Success. If this is a Failure, returns the Failure unchanged.
-     * Useful for logging, debugging, or other side effects in a chain.
+     * $fn is not called for a Failure. Use it for side effects such as logging.
      *
-     * @param callable(T): void $fn The function to execute with the success value
-     * @return Result<T, E> The same Result unchanged
+     * @param callable(T): void $fn
+     * @return Result<T, E>
      */
     abstract public function tap(callable $fn): Result;
 
     /**
-     * Executes a side effect with the error value without modifying the Result.
+     * Calls $fn with the error and returns the Result unchanged.
      *
-     * If this is a Failure, calls the function with the error and returns the
-     * same Failure. If this is a Success, returns the Success unchanged.
-     * Useful for logging, debugging, or other side effects in a chain.
+     * $fn is not called for a Success. Use it for side effects such as logging.
      *
-     * @param callable(E): void $fn The function to execute with the error value
-     * @return Result<T, E> The same Result unchanged
+     * @param callable(E): void $fn
+     * @return Result<T, E>
      */
     abstract public function tapError(callable $fn): Result;
 
     /**
      * Returns the success value, or null if this is a Failure.
      *
-     * Provides a convenient way to extract the value with null as the default.
-     * For Success, returns the contained value. For Failure, returns null.
+     * A Success that holds null also returns null. Use isSuccess() to tell the two
+     * apart.
      *
-     * @return T|null The success value or null
+     * @return T|null
      */
     #[\NoDiscard]
     abstract public function getOrNull(): mixed;
 
     /**
-     * Returns the error value, or null if this is a Success.
+     * Returns the error, or null if this is a Success.
      *
-     * Provides a convenient way to extract the error with null as the default.
-     * For Failure, returns the contained error. For Success, returns null.
+     * A Failure that holds null also returns null. Use isFailure() to tell the two
+     * apart.
      *
-     * @return E|null The error value or null
+     * @return E|null
      */
     #[\NoDiscard]
     abstract public function getErrorOrNull(): mixed;
 
     /**
-     * Flattens a nested Result into a single Result.
+     * Returns the inner Result if this is a Success whose value is a Result.
      *
-     * If the success value is itself a Result, unwraps it and returns the inner Result.
-     * If the success value is not a Result, returns this Result unchanged.
-     * For Failure, returns the Failure unchanged.
+     * Any other Result is returned unchanged. Only one level of nesting is removed.
+     *
+     * Example:
+     * ```php
+     * $inner = Result::success(Result::failure('inner'))->flatten(); // => Result::failure('inner')
+     * $once = Result::success(Result::success(Result::success(1)))->flatten();
+     * // => Result::success(Result::success(1))
+     * $plain = Result::success(1)->flatten(); // => Result::success(1)
+     * ```
      *
      * @return (T is never
      *     ? Result<never, E>
