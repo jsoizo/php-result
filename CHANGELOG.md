@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Result`, `Success`, and `Failure` are now readonly classes
   - Assigning a dynamic property to a `Success` or a `Failure` now throws `Error` instead of emitting a deprecation
   - A class that extends `Result` must now be declared `readonly`, or PHP fails to load it
+- The dist archive no longer contains `composer.lock`
 - Extending `Result` is documented as unsupported: a minor release can add an abstract method to it, which breaks a concrete subclass that does not implement it
 - Narrowed the native return types of `Success::isSuccess()` and `Failure::isFailure()` to `true`, of `Success::isFailure()` and `Failure::isSuccess()` to `false`, and of `Success::getErrorOrNull()` and `Failure::getOrNull()` to `null`
   - PHPStan can report new errors, such as `if.alwaysTrue` and `deadCode.unreachable`, where it already knows that a value is a `Success` or a `Failure`
