@@ -135,6 +135,17 @@ function testNarrowedAccessorsInferContainedTypes(Result $result): void
 }
 
 /**
+ * @param Result<int, string> $result
+ */
+function testMatchArmsNarrowWithoutLosingTypeArguments(Result $result): void
+{
+    match (true) {
+        $result->isSuccess() => assertType('Jsoizo\Result\Success<int, string>', $result),
+        $result->isFailure() => assertType('Jsoizo\Result\Failure<int, string>', $result),
+    };
+}
+
+/**
  * @param Result<array{name: string}, \Exception> $result
  */
 function testComplexTypes(Result $result): void

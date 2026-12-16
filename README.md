@@ -317,56 +317,33 @@ function getValue(Result $result): int
 }
 ```
 
-### Match Exhaustiveness Check
+### Exhaustive Match with isSuccess/isFailure
 
-This library includes a custom PHPStan rule that ensures match expressions on Result types are exhaustive.
-
-**Setup:**
-
-The rule is automatically enabled when you use PHPStan with this library (via `composer.json` extra config). Alternatively, add to your `phpstan.neon`:
-
-```neon
-includes:
-    - vendor/jsoizo/php-result/extension.neon
-```
-
-**What it checks:**
+Write a `match (true)` with one `isSuccess()` arm and one `isFailure()` arm. PHPStan keeps the type arguments inside each arm. From rule level 4, it also reports `match.unhandled` when an arm is missing. You need no extra configuration.
 
 ```php
-// Error: Match expression on Result type is not exhaustive. Missing: Failure.
-match (true) {
-    $result instanceof Success => 'success',
-};
-
-// OK: All cases covered
-match (true) {
-    $result instanceof Success => 'success',
-    $result instanceof Failure => 'failure',
-};
-
-// OK: default covers remaining cases
-match (true) {
-    $result instanceof Success => 'success',
-    default => 'failure',
-};
+/** @param Result<int, string> $result */
+function describe(Result $result): string
+{
+    return match (true) {
+        // PHPStan knows $result is Success<int, string>
+        $result->isSuccess() => "value: {$result->get()}",
+        // PHPStan knows $result is Failure<int, string>
+        $result->isFailure() => "error: {$result->getError()}",
+    };
+}
 ```
 
-**Note: PHPStan's `match.unhandled` error**
-
-Even when all cases are covered, PHPStan may report `Match expression does not handle remaining value: true`. This is because PHPStan doesn't use sealed class information for match exhaustiveness.
-
-Use `@phpstan-ignore match.unhandled` for a `match (true)` whose conditions test both variants with `instanceof` against the same unchanged local variable, as shown below.
+A match that misses one arm fails the analysis:
 
 ```php
-/** @phpstan-ignore match.unhandled (Result is sealed: Success|Failure) */
+// Error: Match expression does not handle remaining value: true
 return match (true) {
-    $result instanceof Success => 'success',
-    $result instanceof Failure => 'failure',
+    $result->isSuccess() => "value: {$result->get()}",
 };
 ```
 
-**Limitations:**
+Do not check for Success or Failure with `instanceof` in the arms:
 
-If a condition directly reassigns the checked variable before the variant tests establish coverage, the rule reports that it cannot verify exhaustiveness.
-
-The custom rule tracks simple variables in `instanceof` match arms, such as `$result instanceof Success`. It intentionally does not check property fetches or method calls such as `$this->result instanceof Success` or `$this->getResult() instanceof Success`.
+- `$result instanceof Success` narrows `$result` to `Success` without its type arguments, so `get()` returns `mixed`.
+- PHPStan reports `match.unhandled` even when both `instanceof` arms exist.

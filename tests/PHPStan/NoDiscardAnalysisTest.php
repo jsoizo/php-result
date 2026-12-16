@@ -67,38 +67,15 @@ describe('#[\NoDiscard] under PHPStan', function (): void {
             }
         }
 
-        $process = proc_open(
-            [PHP_BINARY, 'vendor/bin/phpstan', 'analyse', '--configuration=tests/PHPStan/no-discard.neon', '--error-format=json', '--no-progress', $fixture],
-            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $pipes,
-            $root,
-        );
-        if (!is_resource($process)) {
-            throw new RuntimeException('Failed to start PHPStan');
-        }
-        $stdout = (string) stream_get_contents($pipes[1]);
-        $stderr = (string) stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        $exitCode = proc_close($process);
-
-        $report = json_decode($stdout, true);
-        if (!is_array($report) || ($report['errors'] ?? null) !== []) {
-            Assert::fail("PHPStan did not finish the analysis (exit code {$exitCode}).\nstdout:\n{$stdout}\nstderr:\n{$stderr}");
-        }
-        /** @var array{files: array<string, array{messages: list<array{message: string, line: int, identifier?: string}>}>} $report */
-
         $reported = [];
         $unreachable = [];
-        foreach ($report['files'] as $file) {
-            foreach ($file['messages'] as $message) {
-                $identifier = $message['identifier'] ?? '';
-                if (in_array($identifier, $identifiers, true)) {
-                    preg_match('/::(\w+)\(\)/', $message['message'], $match);
-                    $reported[] = "{$message['line']} {$identifier} " . ($match[1] ?? '?');
-                } elseif ($identifier === 'deadCode.unreachable') {
-                    $unreachable[] = $message['line'];
-                }
+        foreach (analyseFixture($fixture) as $message) {
+            $identifier = $message['identifier'] ?? '';
+            if (in_array($identifier, $identifiers, true)) {
+                preg_match('/::(\w+)\(\)/', $message['message'], $match);
+                $reported[] = "{$message['line']} {$identifier} " . ($match[1] ?? '?');
+            } elseif ($identifier === 'deadCode.unreachable') {
+                $unreachable[] = $message['line'];
             }
         }
         sort($expected, SORT_NATURAL);

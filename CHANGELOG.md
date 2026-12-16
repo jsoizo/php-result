@@ -27,6 +27,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 - Dropped support for PHP 8.1 and 8.2; the minimum supported version is now PHP 8.3
+- Removed the PHPStan rule that checked match exhaustiveness on Result types, together with `extension.neon` and the `extra.phpstan.includes` entry of `composer.json`
+  - PHPStan keeps the type arguments inside the `isSuccess()` and `isFailure()` arms of a `match (true)`, and from rule level 4 it reports `match.unhandled` when one of the two arms is missing; see [Exhaustive Match with isSuccess/isFailure](README.md#exhaustive-match-with-issuccessisfailure)
+  - Below rule level 4, nothing checks the exhaustiveness of a match on a Result any more
+  - Rewrite `$result instanceof Success` and `$result instanceof Failure` arms as `$result->isSuccess()` and `$result->isFailure()` arms
+  - Remove the `@phpstan-ignore match.unhandled` comments that the `instanceof` arms needed
+  - Remove `vendor/jsoizo/php-result/extension.neon` from the `includes` of your `phpstan.neon`
+  - Remove the `@phpstan-ignore` comments and the `ignoreErrors` entries for `jsoizo.resultMatchNotExhaustive`
 
 ## [0.3.0] - 2026-07-03
 

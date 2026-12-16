@@ -66,12 +66,5 @@
             "pestphp/pest-plugin": true
         }
     },
-    "minimum-stability": "stable",
-    "extra": {
-        "phpstan": {
-            "includes": [
-                "extension.neon"
-            ]
-        }
-    }
+    "minimum-stability": "stable"
 }
