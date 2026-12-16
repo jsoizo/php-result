@@ -25,7 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A class that extends `Result` must now be declared `readonly`, or PHP fails to load it
 - Narrowed the native return types of `Success::isSuccess()` and `Failure::isFailure()` to `true`, of `Success::isFailure()` and `Failure::isSuccess()` to `false`, and of `Success::getErrorOrNull()` and `Failure::getOrNull()` to `null`
   - PHPStan can report new errors, such as `if.alwaysTrue` and `deadCode.unreachable`, where it already knows that a value is a `Success` or a `Failure`
-- Rewrote the PHPDoc descriptions of `Result`; the methods of `Success` and `Failure` now only inherit them. No type in a PHPDoc tag changes
+- The PHPDoc types of `tap()` and `tapError()` now accept a callable that returns a value; what it returns is discarded, as before
+  - The PHPDoc parameter types change from `callable(T): void` and `callable(E): void` to `callable(T): mixed` and `callable(E): mixed`
+  - PHPStan no longer reports `argument.type` for an arrow function such as `$result->tap(fn($x) => $repo->save($x))`
+- Rewrote the PHPDoc descriptions of `Result`; the methods of `Success` and `Failure` now only inherit them
   - The PHPDoc of `tap()`, `tapError()`, `Failure::map()`, `Failure::flatMap()`, `Success::mapError()`, `Success::recover()`, and `Success::recoverWith()` no longer says that this instance or the same Result is returned; it says that the Result is returned unchanged
   - The instance identity of the returned Result is not part of the contract; the behavior does not change in this release
   - Added a usage example to the PHPDoc of `Result` and of `catch()`, `fromNullable()`, `accumulate()`, `sequence()`, `accumulate2()`, `flatMap()`, `fold()`, `recoverWith()`, and `flatten()`, and replaced the example of `binding()` with one that runs as written

@@ -196,10 +196,12 @@ describe('Failure', function (): void {
     });
 
     describe('tapError', function (): void {
-        it('calls the callback once with the error and returns the Failure unchanged', function (): void {
+        it('calls the callback once with the error, discards what it returns, and returns the Failure unchanged', function (): void {
             $calls = [];
-            $result = Result::failure('error message')->tapError(function ($e) use (&$calls): void {
+            $result = Result::failure('error message')->tapError(function (string $e) use (&$calls): string {
                 $calls[] = $e;
+
+                return 'discarded';
             });
 
             expect($result)->toBeInstanceOf(Failure::class);

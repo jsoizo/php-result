@@ -173,10 +173,12 @@ describe('Success', function (): void {
     });
 
     describe('tap', function (): void {
-        it('calls the callback once with the value and returns the Success unchanged', function (): void {
+        it('calls the callback once with the value, discards what it returns, and returns the Success unchanged', function (): void {
             $calls = [];
-            $result = Result::success(42)->tap(function ($v) use (&$calls): void {
+            $result = Result::success(42)->tap(function (int $v) use (&$calls): string {
                 $calls[] = $v;
+
+                return 'discarded';
             });
 
             expect($result)->toBeInstanceOf(Success::class);
