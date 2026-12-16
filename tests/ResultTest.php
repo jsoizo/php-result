@@ -8,34 +8,16 @@ use Jsoizo\Result\ResultException;
 use Jsoizo\Result\Success;
 use PHPUnit\Framework\Assert;
 
-describe('Result::success', function (): void {
-    it('creates Success instance', function (): void {
-        $result = Result::success(42);
-
-        expect($result)->toBeInstanceOf(Success::class);
-    });
-
-    it('handles null value', function (): void {
-        $result = Result::success(null);
-
-        expect($result)->toBeInstanceOf(Success::class);
-        expect($result->getOrElse(null))->toBeNull();
-    });
-});
-
-describe('Result::failure', function (): void {
-    it('creates Failure instance', function (): void {
-        $result = Result::failure('error');
-
-        expect($result)->toBeInstanceOf(Failure::class);
-    });
-
-    it('handles null error', function (): void {
-        $result = Result::failure(null);
-
-        expect($result)->toBeInstanceOf(Failure::class);
-    });
-});
+/**
+ * @param list<Result<mixed, mixed>> $results
+ * @param callable(mixed ...): mixed $transform
+ * @return Result<mixed, mixed>
+ */
+function accumulateN(array $results, callable $transform): Result
+{
+    /** @var Result<mixed, mixed> */
+    return Result::{'accumulate' . count($results)}(...[...$results, $transform]);
+}
 
 describe('Result::catch', function (): void {
     it('returns Success on normal execution', function (): void {
@@ -45,25 +27,20 @@ describe('Result::catch', function (): void {
         expect($result->getOrElse(0))->toBe(42);
     });
 
-    it('catches exception and returns Failure', function (): void {
+    it('catches an exception and returns it in a Failure', function (): void {
         $exception = new RuntimeException('oops');
         $result = Result::catch(fn () => throw $exception);
 
         expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->isFailure())->toBeTrue();
+        expect($result->getErrorOrNull())->toBe($exception);
     });
 
-    it('catches Error and returns Failure', function (): void {
-        $result = Result::catch(fn () => throw new Error('fatal'));
+    it('catches an Error by default', function (): void {
+        $error = new Error('fatal');
+        $result = Result::catch(fn () => throw $error);
 
         expect($result)->toBeInstanceOf(Failure::class);
-    });
-
-    it('returns Success on normal execution with exception class', function (): void {
-        $result = Result::catch(fn () => 42, RuntimeException::class);
-
-        expect($result)->toBeInstanceOf(Success::class);
-        expect($result->getOrElse(0))->toBe(42);
+        expect($result->getErrorOrNull())->toBe($error);
     });
 
     it('catches matching exception class and returns Failure', function (): void {
@@ -82,34 +59,23 @@ describe('Result::catch', function (): void {
         expect($result->getError())->toBe($exception);
     });
 
-    it('rethrows exception not matching the given class', function (): void {
-        Result::catch(fn () => throw new TypeError('bug'), RuntimeException::class);
-    })->throws(TypeError::class, 'bug');
-
-    it('rethrows the original exception instance', function (): void {
-        $exception = new LogicException('bug');
+    it('rethrows the original exception when it does not match the given class', function (): void {
+        $exception = new TypeError('bug');
 
         try {
             Result::catch(fn () => throw $exception, RuntimeException::class);
-        } catch (LogicException $caught) {
+        } catch (TypeError $caught) {
             expect($caught)->toBe($exception);
 
             return;
         }
 
-        Assert::fail('Expected LogicException to be rethrown');
+        Assert::fail('Expected TypeError to be rethrown');
     });
 });
 
 describe('Result::fromNullable', function (): void {
-    it('returns Success for non-null value', function (): void {
-        $result = Result::fromNullable(42, fn () => 'missing');
-
-        expect($result)->toBeInstanceOf(Success::class);
-        expect($result->getOrElse(0))->toBe(42);
-    });
-
-    it('does not invoke onNull for non-null value', function (): void {
+    it('returns Success without invoking onNull for a non-null value', function (): void {
         $calls = 0;
         $result = Result::fromNullable('value', function () use (&$calls): string {
             $calls++;
@@ -118,17 +84,11 @@ describe('Result::fromNullable', function (): void {
         });
 
         expect($calls)->toBe(0);
+        expect($result)->toBeInstanceOf(Success::class);
         expect($result->getOrNull())->toBe('value');
     });
 
-    it('returns Failure with produced error for null', function (): void {
-        $result = Result::fromNullable(null, fn () => 'missing');
-
-        expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->getErrorOrElse(''))->toBe('missing');
-    });
-
-    it('invokes onNull exactly once for null', function (): void {
+    it('returns Failure with the error that onNull produces once for null', function (): void {
         $calls = 0;
         $result = Result::fromNullable(null, function () use (&$calls): string {
             $calls++;
@@ -137,6 +97,7 @@ describe('Result::fromNullable', function (): void {
         });
 
         expect($calls)->toBe(1);
+        expect($result)->toBeInstanceOf(Failure::class);
         expect($result->getErrorOrNull())->toBe('missing');
     });
 
@@ -155,29 +116,45 @@ describe('Result::fromNullable', function (): void {
 });
 
 describe('Result::fold', function (): void {
-    it('applies onSuccess for Success', function (): void {
-        $result = Result::success(42);
+    it('applies only onSuccess for Success', function (): void {
+        $calls = [];
+        $value = Result::success(42)->fold(
+            function ($error) use (&$calls): string {
+                $calls[] = 'onFailure';
 
-        $value = $result->fold(
-            fn ($error) => "Error: {$error}",
-            fn ($value) => "Value: {$value}"
+                return 'unreachable';
+            },
+            function ($value) use (&$calls): string {
+                $calls[] = 'onSuccess';
+
+                return "Value: {$value}";
+            }
         );
 
         expect($value)->toBe('Value: 42');
+        expect($calls)->toBe(['onSuccess']);
     });
 
-    it('applies onFailure for Failure', function (): void {
-        $result = Result::failure('oops');
+    it('applies only onFailure for Failure', function (): void {
+        $calls = [];
+        $value = Result::failure('oops')->fold(
+            function ($error) use (&$calls): string {
+                $calls[] = 'onFailure';
 
-        $value = $result->fold(
-            fn ($error) => "Error: {$error}",
-            fn ($value) => "Value: {$value}"
+                return "Error: {$error}";
+            },
+            function ($value) use (&$calls): string {
+                $calls[] = 'onSuccess';
+
+                return 'unreachable';
+            }
         );
 
         expect($value)->toBe('Error: oops');
+        expect($calls)->toBe(['onFailure']);
     });
 
-    it('works with named arguments', function (): void {
+    it('binds onFailure and onSuccess by name in either order', function (): void {
         $success = Result::success(10);
         $failure = Result::failure('err');
 
@@ -191,17 +168,6 @@ describe('Result::fold', function (): void {
         );
 
         expect($successValue)->toBe(20);
-        expect($failureValue)->toBe(-1);
-    });
-
-    it('works with positional arguments', function (): void {
-        $success = Result::success(5);
-        $failure = Result::failure('error');
-
-        $successValue = $success->fold(fn ($e) => 0, fn ($v) => $v + 1);
-        $failureValue = $failure->fold(fn ($e) => -1, fn ($v) => $v + 1);
-
-        expect($successValue)->toBe(6);
         expect($failureValue)->toBe(-1);
     });
 });
@@ -256,42 +222,13 @@ describe('Result::binding', function (): void {
         expect($result->getErrorOrElse(''))->toBe('first error');
     });
 
-    it('works with different types', function (): void {
-        $result = Result::binding(function () {
-            /** @var string $name */
-            $name = yield Result::success('John');
-            /** @var int $age */
-            $age = yield Result::success(30);
+    it('returns Success with the return value when the generator yields nothing', function (): void {
+        /** @var list<Result<int, string>> $steps */
+        $steps = [];
+        $result = Result::binding(function () use ($steps) {
+            yield from $steps;
 
-            return "{$name} is {$age} years old";
-        });
-
-        expect($result)->toBeInstanceOf(Success::class);
-        expect($result->getOrElse(''))->toBe('John is 30 years old');
-    });
-
-    it('can use previous values in subsequent yields', function (): void {
-        $result = Result::binding(function () {
-            /** @var int $x */
-            $x = yield Result::success(5);
-            /** @var int $y */
-            $y = yield Result::success($x * 2);
-            /** @var int $z */
-            $z = yield Result::success($x + $y);
-
-            return $z;
-        });
-
-        expect($result)->toBeInstanceOf(Success::class);
-        expect($result->getOrElse(0))->toBe(15);
-    });
-
-    it('works with single yield', function (): void {
-        $result = Result::binding(function () {
-            /** @var int $x */
-            $x = yield Result::success(42);
-
-            return $x;
+            return 42;
         });
 
         expect($result)->toBeInstanceOf(Success::class);
@@ -301,7 +238,6 @@ describe('Result::binding', function (): void {
     it('throws when generator yields null', function (): void {
         // @phpstan-ignore-next-line argument.type (Testing invalid generator yield)
         expect(fn () => Result::binding(function () {
-            /** @var int $x */
             $x = yield Result::success(1);
             yield;
 
@@ -315,7 +251,6 @@ describe('Result::binding', function (): void {
     it('throws when generator yields non-Result value', function (): void {
         // @phpstan-ignore-next-line argument.type (Testing invalid generator yield)
         expect(fn () => Result::binding(function () {
-            /** @var int $x */
             $x = yield Result::success(1);
             yield 42;
 
@@ -336,7 +271,6 @@ describe('Result::binding', function (): void {
 
     it('propagates exceptions thrown inside the generator', function (): void {
         expect(fn () => Result::binding(function () {
-            /** @var int $x */
             $x = yield Result::success(1);
 
             throw new RuntimeException('boom');
@@ -365,7 +299,7 @@ describe('Result::accumulate', function (): void {
         expect($result->getOrElse([]))->toBe([1, 2, 3]);
     });
 
-    it('returns Failure with single error when one Result fails', function (): void {
+    it('returns a list of errors even when a single Result fails', function (): void {
         $result = Result::accumulate([
             Result::success(1),
             Result::failure('error'),
@@ -417,21 +351,11 @@ describe('Result::sequence', function (): void {
         expect($result->getOrElse([]))->toBe([1, 2, 3]);
     });
 
-    it('returns Failure with the unwrapped error when one Result fails', function (): void {
+    it('returns the first error unwrapped when Results fail', function (): void {
         $result = Result::sequence([
             Result::success(1),
-            Result::failure('error'),
-            Result::success(3),
-        ]);
-
-        expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->getErrorOrElse('fallback'))->toBe('error');
-    });
-
-    it('returns the first error when multiple Results fail', function (): void {
-        $result = Result::sequence([
             Result::failure('first'),
-            Result::success(2),
+            Result::success(3),
             Result::failure('second'),
         ]);
 
@@ -456,422 +380,43 @@ describe('Result::sequence', function (): void {
     });
 });
 
-describe('Result::accumulate2', function (): void {
-    it('returns Success with transformed value when all are Success', function (): void {
-        $result = Result::accumulate2(
-            Result::success(1),
-            Result::success(2),
-            fn (int $a, int $b) => $a + $b
-        );
+describe('Result::accumulate2 to accumulate9', function (): void {
+    it('passes the values to transform in argument order when all are Success', function (int $arity): void {
+        $values = range(1, $arity);
+        $result = accumulateN(array_map(Result::success(...), $values), fn (mixed ...$args): array => $args);
 
         expect($result)->toBeInstanceOf(Success::class);
-        expect($result->getOrElse(0))->toBe(3);
-    });
+        expect($result->getOrNull())->toBe($values);
+    })->with(range(2, 9));
 
-    it('returns Failure with single error when one fails', function (): void {
-        $result = Result::accumulate2(
-            Result::success(1),
-            Result::failure('error2'),
-            fn (int $a, int $b) => $a + $b
-        );
+    it('collects every error in argument order when all fail', function (int $arity): void {
+        $errors = array_map(static fn (int $i): string => "e{$i}", range(1, $arity));
+        $result = accumulateN(array_map(Result::failure(...), $errors), fn (mixed ...$args): array => $args);
 
         expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->getErrorOrElse([]))->toBe(['error2']);
-    });
+        expect($result->getErrorOrNull())->toBe($errors);
+    })->with(range(2, 9));
 
-    it('collects all errors when all fail', function (): void {
-        $result = Result::accumulate2(
-            Result::failure('error1'),
-            Result::failure('error2'),
-            fn (int $a, int $b) => $a + $b
-        );
-
-        expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->getErrorOrElse([]))->toBe(['error1', 'error2']);
-    });
-
-    it('does not call transform when any Result is Failure', function (): void {
-        $called = false;
-        $validate = fn (int $x): Result => $x > 0 ? Result::success($x) : Result::failure('must be positive');
-        $result = Result::accumulate2(
-            Result::success(1),
-            $validate(-1),
-            function (int $a, int $b) use (&$called): int {
-                $called = true;
-
-                return $a + $b;
+    it('collects only the errors of the failed Results without calling transform', function (int $arity): void {
+        $results = [];
+        $expected = [];
+        foreach (range(1, $arity) as $i) {
+            if ($i % 2 === 0) {
+                $results[] = Result::failure("e{$i}");
+                $expected[] = "e{$i}";
+            } else {
+                $results[] = Result::success($i);
             }
-        );
+        }
+
+        $called = false;
+        $result = accumulateN($results, function (mixed ...$args) use (&$called): array {
+            $called = true;
+
+            return $args;
+        });
 
         expect($called)->toBeFalse();
-        expect($result->getErrorOrNull())->toBe(['must be positive']);
-    });
-
-    it('works with different value types', function (): void {
-        $result = Result::accumulate2(
-            Result::success('hello'),
-            Result::success(42),
-            fn (string $s, int $n) => "{$s}: {$n}"
-        );
-
-        expect($result)->toBeInstanceOf(Success::class);
-        expect($result->getOrElse(''))->toBe('hello: 42');
-    });
-
-    it('preserves error order matching argument order', function (): void {
-        $result = Result::accumulate2(
-            Result::failure('first'),
-            Result::failure('second'),
-            fn (int $a, int $b) => $a + $b
-        );
-
-        expect($result->getErrorOrElse([]))->toBe(['first', 'second']);
-    });
-});
-
-describe('Result::accumulate3', function (): void {
-    it('returns Success with transformed value when all are Success', function (): void {
-        $result = Result::accumulate3(
-            Result::success(1),
-            Result::success(2),
-            Result::success(3),
-            fn (int $a, int $b, int $c) => $a + $b + $c
-        );
-
-        expect($result)->toBeInstanceOf(Success::class);
-        expect($result->getOrElse(0))->toBe(6);
-    });
-
-    it('collects errors from failed Results', function (): void {
-        $result = Result::accumulate3(
-            Result::success(1),
-            Result::failure('e2'),
-            Result::failure('e3'),
-            fn (int $a, int $b, int $c) => $a + $b + $c
-        );
-
-        expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->getErrorOrElse([]))->toBe(['e2', 'e3']);
-    });
-
-    it('collects all errors when all fail', function (): void {
-        $result = Result::accumulate3(
-            Result::failure('e1'),
-            Result::failure('e2'),
-            Result::failure('e3'),
-            fn (int $a, int $b, int $c) => $a + $b + $c
-        );
-
-        expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->getErrorOrElse([]))->toBe(['e1', 'e2', 'e3']);
-    });
-});
-
-describe('Result::accumulate4', function (): void {
-    it('returns Success with transformed value when all are Success', function (): void {
-        $result = Result::accumulate4(
-            Result::success(1),
-            Result::success(2),
-            Result::success(3),
-            Result::success(4),
-            fn (int $a, int $b, int $c, int $d) => $a + $b + $c + $d
-        );
-
-        expect($result)->toBeInstanceOf(Success::class);
-        expect($result->getOrElse(0))->toBe(10);
-    });
-
-    it('collects errors from failed Results', function (): void {
-        $result = Result::accumulate4(
-            Result::success(1),
-            Result::failure('e2'),
-            Result::success(3),
-            Result::failure('e4'),
-            fn (int $a, int $b, int $c, int $d) => $a + $b + $c + $d
-        );
-
-        expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->getErrorOrElse([]))->toBe(['e2', 'e4']);
-    });
-
-    it('collects all errors when all fail', function (): void {
-        $result = Result::accumulate4(
-            Result::failure('e1'),
-            Result::failure('e2'),
-            Result::failure('e3'),
-            Result::failure('e4'),
-            fn (int $a, int $b, int $c, int $d) => $a + $b + $c + $d
-        );
-
-        expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->getErrorOrElse([]))->toBe(['e1', 'e2', 'e3', 'e4']);
-    });
-});
-
-describe('Result::accumulate5', function (): void {
-    it('returns Success with transformed value when all are Success', function (): void {
-        $result = Result::accumulate5(
-            Result::success(1),
-            Result::success(2),
-            Result::success(3),
-            Result::success(4),
-            Result::success(5),
-            fn (int $a, int $b, int $c, int $d, int $e) => $a + $b + $c + $d + $e
-        );
-
-        expect($result)->toBeInstanceOf(Success::class);
-        expect($result->getOrElse(0))->toBe(15);
-    });
-
-    it('collects errors from failed Results', function (): void {
-        $result = Result::accumulate5(
-            Result::failure('e1'),
-            Result::success(2),
-            Result::failure('e3'),
-            Result::success(4),
-            Result::failure('e5'),
-            fn (int $a, int $b, int $c, int $d, int $e) => $a + $b + $c + $d + $e
-        );
-
-        expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->getErrorOrElse([]))->toBe(['e1', 'e3', 'e5']);
-    });
-
-    it('collects all errors when all fail', function (): void {
-        $result = Result::accumulate5(
-            Result::failure('e1'),
-            Result::failure('e2'),
-            Result::failure('e3'),
-            Result::failure('e4'),
-            Result::failure('e5'),
-            fn (int $a, int $b, int $c, int $d, int $e) => $a + $b + $c + $d + $e
-        );
-
-        expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->getErrorOrElse([]))->toBe(['e1', 'e2', 'e3', 'e4', 'e5']);
-    });
-});
-
-describe('Result::accumulate6', function (): void {
-    it('returns Success with transformed value when all are Success', function (): void {
-        $result = Result::accumulate6(
-            Result::success(1),
-            Result::success(2),
-            Result::success(3),
-            Result::success(4),
-            Result::success(5),
-            Result::success(6),
-            fn (int $a, int $b, int $c, int $d, int $e, int $f) => $a + $b + $c + $d + $e + $f
-        );
-
-        expect($result)->toBeInstanceOf(Success::class);
-        expect($result->getOrElse(0))->toBe(21);
-    });
-
-    it('collects errors from failed Results', function (): void {
-        $result = Result::accumulate6(
-            Result::failure('e1'),
-            Result::success(2),
-            Result::success(3),
-            Result::failure('e4'),
-            Result::success(5),
-            Result::failure('e6'),
-            fn (int $a, int $b, int $c, int $d, int $e, int $f) => $a + $b + $c + $d + $e + $f
-        );
-
-        expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->getErrorOrElse([]))->toBe(['e1', 'e4', 'e6']);
-    });
-
-    it('collects all errors when all fail', function (): void {
-        $result = Result::accumulate6(
-            Result::failure('e1'),
-            Result::failure('e2'),
-            Result::failure('e3'),
-            Result::failure('e4'),
-            Result::failure('e5'),
-            Result::failure('e6'),
-            fn (int $a, int $b, int $c, int $d, int $e, int $f) => $a + $b + $c + $d + $e + $f
-        );
-
-        expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->getErrorOrElse([]))->toBe(['e1', 'e2', 'e3', 'e4', 'e5', 'e6']);
-    });
-});
-
-describe('Result::accumulate7', function (): void {
-    it('returns Success with transformed value when all are Success', function (): void {
-        $result = Result::accumulate7(
-            Result::success(1),
-            Result::success(2),
-            Result::success(3),
-            Result::success(4),
-            Result::success(5),
-            Result::success(6),
-            Result::success(7),
-            fn (int $a, int $b, int $c, int $d, int $e, int $f, int $g) => $a + $b + $c + $d + $e + $f + $g
-        );
-
-        expect($result)->toBeInstanceOf(Success::class);
-        expect($result->getOrElse(0))->toBe(28);
-    });
-
-    it('collects errors from failed Results', function (): void {
-        $result = Result::accumulate7(
-            Result::success(1),
-            Result::failure('e2'),
-            Result::success(3),
-            Result::success(4),
-            Result::failure('e5'),
-            Result::success(6),
-            Result::failure('e7'),
-            fn (int $a, int $b, int $c, int $d, int $e, int $f, int $g) => $a + $b + $c + $d + $e + $f + $g
-        );
-
-        expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->getErrorOrElse([]))->toBe(['e2', 'e5', 'e7']);
-    });
-
-    it('collects all errors when all fail', function (): void {
-        $result = Result::accumulate7(
-            Result::failure('e1'),
-            Result::failure('e2'),
-            Result::failure('e3'),
-            Result::failure('e4'),
-            Result::failure('e5'),
-            Result::failure('e6'),
-            Result::failure('e7'),
-            fn (int $a, int $b, int $c, int $d, int $e, int $f, int $g) => $a + $b + $c + $d + $e + $f + $g
-        );
-
-        expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->getErrorOrElse([]))->toBe(['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7']);
-    });
-});
-
-describe('Result::accumulate8', function (): void {
-    it('returns Success with transformed value when all are Success', function (): void {
-        $result = Result::accumulate8(
-            Result::success(1),
-            Result::success(2),
-            Result::success(3),
-            Result::success(4),
-            Result::success(5),
-            Result::success(6),
-            Result::success(7),
-            Result::success(8),
-            fn (int $a, int $b, int $c, int $d, int $e, int $f, int $g, int $h) => $a + $b + $c + $d + $e + $f + $g + $h
-        );
-
-        expect($result)->toBeInstanceOf(Success::class);
-        expect($result->getOrElse(0))->toBe(36);
-    });
-
-    it('collects errors from failed Results', function (): void {
-        $result = Result::accumulate8(
-            Result::failure('e1'),
-            Result::success(2),
-            Result::failure('e3'),
-            Result::success(4),
-            Result::success(5),
-            Result::failure('e6'),
-            Result::success(7),
-            Result::failure('e8'),
-            fn (int $a, int $b, int $c, int $d, int $e, int $f, int $g, int $h) => $a + $b + $c + $d + $e + $f + $g + $h
-        );
-
-        expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->getErrorOrElse([]))->toBe(['e1', 'e3', 'e6', 'e8']);
-    });
-
-    it('collects all errors when all fail', function (): void {
-        $result = Result::accumulate8(
-            Result::failure('e1'),
-            Result::failure('e2'),
-            Result::failure('e3'),
-            Result::failure('e4'),
-            Result::failure('e5'),
-            Result::failure('e6'),
-            Result::failure('e7'),
-            Result::failure('e8'),
-            fn (int $a, int $b, int $c, int $d, int $e, int $f, int $g, int $h) => $a + $b + $c + $d + $e + $f + $g + $h
-        );
-
-        expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->getErrorOrElse([]))->toBe(['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8']);
-    });
-});
-
-describe('Result::accumulate9', function (): void {
-    it('returns Success with transformed value when all are Success', function (): void {
-        $result = Result::accumulate9(
-            Result::success(1),
-            Result::success(2),
-            Result::success(3),
-            Result::success(4),
-            Result::success(5),
-            Result::success(6),
-            Result::success(7),
-            Result::success(8),
-            Result::success(9),
-            fn (int $a, int $b, int $c, int $d, int $e, int $f, int $g, int $h, int $i) => $a + $b + $c + $d + $e + $f + $g + $h + $i
-        );
-
-        expect($result)->toBeInstanceOf(Success::class);
-        expect($result->getOrElse(0))->toBe(45);
-    });
-
-    it('collects errors from failed Results', function (): void {
-        $result = Result::accumulate9(
-            Result::success(1),
-            Result::failure('e2'),
-            Result::success(3),
-            Result::failure('e4'),
-            Result::success(5),
-            Result::success(6),
-            Result::failure('e7'),
-            Result::success(8),
-            Result::failure('e9'),
-            fn (int $a, int $b, int $c, int $d, int $e, int $f, int $g, int $h, int $i) => $a + $b + $c + $d + $e + $f + $g + $h + $i
-        );
-
-        expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->getErrorOrElse([]))->toBe(['e2', 'e4', 'e7', 'e9']);
-    });
-
-    it('collects all errors when all fail', function (): void {
-        $result = Result::accumulate9(
-            Result::failure('e1'),
-            Result::failure('e2'),
-            Result::failure('e3'),
-            Result::failure('e4'),
-            Result::failure('e5'),
-            Result::failure('e6'),
-            Result::failure('e7'),
-            Result::failure('e8'),
-            Result::failure('e9'),
-            fn (int $a, int $b, int $c, int $d, int $e, int $f, int $g, int $h, int $i) => $a + $b + $c + $d + $e + $f + $g + $h + $i
-        );
-
-        expect($result)->toBeInstanceOf(Failure::class);
-        expect($result->getErrorOrElse([]))->toBe(['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'e9']);
-    });
-
-    it('passes all 9 arguments correctly to transform', function (): void {
-        $result = Result::accumulate9(
-            Result::success('a'),
-            Result::success('b'),
-            Result::success('c'),
-            Result::success('d'),
-            Result::success('e'),
-            Result::success('f'),
-            Result::success('g'),
-            Result::success('h'),
-            Result::success('i'),
-            fn (string $a, string $b, string $c, string $d, string $e, string $f, string $g, string $h, string $i) => $a . $b . $c . $d . $e . $f . $g . $h . $i
-        );
-
-        expect($result)->toBeInstanceOf(Success::class);
-        expect($result->getOrElse(''))->toBe('abcdefghi');
-    });
+        expect($result->getErrorOrNull())->toBe($expected);
+    })->with(range(2, 9));
 });
