@@ -61,7 +61,7 @@ $result = Result::catch(fn() => riskyOperation());
 // Catch only an expected exception class; anything else is rethrown
 $result = Result::catch(
     fn() => json_decode($json, flags: JSON_THROW_ON_ERROR),
-    JsonException::class
+    \JsonException::class
 );
 // Result<mixed, JsonException> - a TypeError would propagate instead of becoming a Failure
 
@@ -72,8 +72,8 @@ $result = Result::fromNullable($userRepo->find($id), fn() => 'user not found');
 
 // Handle both cases with fold
 $message = $result->fold(
-    onFailure: fn($error) => "Error: {$error->getMessage()}",
-    onSuccess: fn($value) => "Got: {$value}"
+    onFailure: fn($error) => "Error: {$error}",
+    onSuccess: fn($user) => "Got: {$user->name}"
 );
 
 // Compose validations with flatMap
@@ -111,7 +111,7 @@ $flat = $nested->flatten(); // Success(42)
 // Result<Result<int, string>, string> becomes Result<int, string>.
 
 // Monad comprehension with binding (avoids nested flatMap)
-$result = Result::binding(function () use ($orderId) {
+$result = Result::binding(function () use ($orderRepo, $orderId) {
     /** @var Order $order */
     $order = yield Result::catch(fn() => $orderRepo->find($orderId));
     /** @var list<Item> $items */
@@ -232,7 +232,7 @@ $flat = $result->flatten();
 // Result<int, ValidationError|DbError>
 ```
 
-Calling `flatten()` on a non-nested Result keeps the original type.
+Calling `flatten()` on a Result whose success type is known not to be a Result keeps the original type. If the success type is one that a Result also belongs to, such as `mixed`, `object`, or a template type without a bound, PHPStan cannot rule out a nested Result, and the type becomes `Result<mixed, mixed>`.
 
 ## Discarded Return Values
 
@@ -249,7 +249,7 @@ $result->map(fn($x) => $x * 2);            // Warning on PHP 8.5+: the new Resul
 $doubled = $result->map(fn($x) => $x * 2); // OK
 ```
 
-PHPStan reports the same calls as `method.resultDiscarded` and `staticMethod.resultDiscarded`. It reports discarded static method calls from rule level 0, and discarded instance method calls from rule level 2. PHPStan supports `#[\NoDiscard]` from version 2.1.28. Versions 2.1.32 to 2.2.14 report the calls only when they analyse for PHP 8.5 or later. Version 2.2.15 and later reports them whichever PHP version it analyses for. From version 2.1.32, you cannot suppress these errors with `@phpstan-ignore`, `ignoreErrors`, or a baseline.
+PHPStan reports the same calls as `method.resultDiscarded` and `staticMethod.resultDiscarded`. It reports discarded static method calls from rule level 0, and discarded instance method calls from rule level 2. PHPStan supports `#[\NoDiscard]` from version 2.1.28. Versions 2.1.32 to 2.2.14 report the calls only when the lowest PHP version they analyse for is 8.5 or later. Version 2.2.15 and later reports them whichever PHP version it analyses for. From version 2.1.32, you cannot suppress these errors with `@phpstan-ignore`, `ignoreErrors`, or a baseline.
 
 The other methods are not marked, because a call that discards their return value can still have a purpose:
 
@@ -274,13 +274,15 @@ $ignored = $failure->map($callback); // PHP 8.3+
 
 ### Sealed Class Support
 
-Result is marked as a sealed class using `@phpstan-sealed`. This prevents creating custom subclasses of Result outside of Success and Failure.
+Result is marked as a sealed class using `@phpstan-sealed`. PHPStan reports a class that extends Result, other than Success and Failure:
 
 ```php
-// PHPStan will report an error for unauthorized subclasses:
-// "Type CustomResult is not allowed to be a subtype of Result"
-class CustomResult extends Result { ... }
+// PHPStan reports class.disallowedSubtype:
+// "Type CustomResult is not allowed to be a subtype of Jsoizo\Result\Result."
+abstract readonly class CustomResult extends Result { ... }
 ```
+
+Extending Result is not supported. PHP itself does not stop a readonly class from extending it, but a minor release can add an abstract method to Result, which breaks a concrete subclass that does not implement it.
 
 Requirements:
 - PHPStan 2.1.18 or later

@@ -23,13 +23,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Result`, `Success`, and `Failure` are now readonly classes
   - Assigning a dynamic property to a `Success` or a `Failure` now throws `Error` instead of emitting a deprecation
   - A class that extends `Result` must now be declared `readonly`, or PHP fails to load it
+- Extending `Result` is documented as unsupported: a minor release can add an abstract method to it, which breaks a concrete subclass that does not implement it
 - Narrowed the native return types of `Success::isSuccess()` and `Failure::isFailure()` to `true`, of `Success::isFailure()` and `Failure::isSuccess()` to `false`, and of `Success::getErrorOrNull()` and `Failure::getOrNull()` to `null`
   - PHPStan can report new errors, such as `if.alwaysTrue` and `deadCode.unreachable`, where it already knows that a value is a `Success` or a `Failure`
 - The PHPDoc types of `tap()` and `tapError()` now accept a callable that returns a value; what it returns is discarded, as before
   - The PHPDoc parameter types change from `callable(T): void` and `callable(E): void` to `callable(T): mixed` and `callable(E): mixed`
   - PHPStan no longer reports `argument.type` for an arrow function such as `$result->tap(fn($x) => $repo->save($x))`
-- Rewrote the PHPDoc descriptions of `Result`; the methods of `Success` and `Failure` now only inherit them
-  - The PHPDoc of `tap()`, `tapError()`, `Failure::map()`, `Failure::flatMap()`, `Success::mapError()`, `Success::recover()`, and `Success::recoverWith()` no longer says that this instance or the same Result is returned; it says that the Result is returned unchanged
+- Rewrote the PHPDoc descriptions of `Result` and `ResultException`; the methods of `Success` and `Failure` now only inherit those of `Result`
+  - The PHPDoc of `tap()`, `tapError()`, `flatten()`, `Failure::map()`, `Failure::flatMap()`, `Success::mapError()`, `Success::recover()`, and `Success::recoverWith()` no longer says that this instance or the same Result is returned; it says that the Result is returned unchanged
   - The instance identity of the returned Result is not part of the contract; the behavior does not change in this release
   - Added a usage example to the PHPDoc of `Result` and of `catch()`, `fromNullable()`, `accumulate()`, `sequence()`, `accumulate2()`, `flatMap()`, `fold()`, `recoverWith()`, and `flatten()`, and replaced the example of `binding()` with one that runs as written
 
@@ -42,6 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Remove the `@phpstan-ignore match.unhandled` comments that the `instanceof` arms needed
   - Remove `vendor/jsoizo/php-result/extension.neon` from the `includes` of your `phpstan.neon`
   - Remove the `@phpstan-ignore` comments and the `ignoreErrors` entries for `jsoizo.resultMatchNotExhaustive`
+
+### Fixed
+- README examples of `fold()` and `Result::binding()` that failed when copied, and the `Result::catch()` example, whose `JsonException::class` named a class of the current namespace when copied into a namespaced file, so the `\JsonException` was rethrown instead of becoming a Failure
+- The 0.2.0 entry of this changelog listed type changes of `getOrElse()` and `getErrorOrElse()` that were never released, and the 0.2.0 and 0.1.0 entries had the wrong year
 
 ## [0.3.0] - 2026-07-03
 
@@ -79,7 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed type definitions for `recover` and `recoverWith` in `Success` and `Failure` to align with abstract class signatures
   - Changed from `@template T2` to using `T` for consistent type preservation
 
-## [0.2.0] - 2025-01-21
+## [0.2.0] - 2026-01-21
 
 ### Added
 - `Result::binding()` for monad comprehension using generators (requires manual type annotations for yielded values)
@@ -92,12 +97,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Renamed `getOrThrow()` to `get()` for simpler API
 - Renamed `getErrorOrThrow()` to `getError()` for simpler API
 - Minimum PHP version lowered to 8.1 (tests still require PHP 8.2+)
-- Changed `getOrElse` type signature to require same type as success value
-  - Before: `@param TDefault $default` / `@return T|TDefault`
-  - After: `@param T $default` / `@return T`
-- Changed `getErrorOrElse` type signature to require same type as error value (symmetric with `getOrElse`)
-  - Before: `@param TDefault $default` / `@return E|TDefault`
-  - After: `@param E $default` / `@return E`
 - Changed `flatMap` type signature to allow callbacks returning Result with different error types
   - Before: `@param callable(T): Result<U, E> $fn` / `@return Result<U, E>`
   - After: `@param callable(T): Result<T1, E1> $fn` / `@return Result<T1, E1>`
@@ -108,7 +107,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Before: `@param callable(E): Result<T2, F> $fn` / `@return Result<T|T2, F>`
   - After: `@param callable(E): Result<T, E1> $fn` / `@return Result<T, E1>`
 
-## [0.1.0] - 2025-01-19
+## [0.1.0] - 2026-01-19
 
 ### Added
 - Type-safe Result type implementation (`Success<T, E>`, `Failure<T, E>`)
