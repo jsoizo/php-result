@@ -11,6 +11,17 @@ namespace Jsoizo\Result;
  * Return a Result instead of throwing when callers are expected to handle the
  * failure.
  *
+ * Example:
+ * ```php
+ * $parsePort = fn (string $input): Result => is_numeric($input)
+ *     ? Result::success((int) $input)
+ *     : Result::failure("not a number: $input");
+ *
+ * $next = $parsePort('8080')->map(fn (int $port) => $port + 1); // => Result::success(8081)
+ * $failed = $parsePort('http')->map(fn (int $port) => $port + 1); // => Result::failure('not a number: http')
+ * $port = $failed->getOrElse(80); // => 80
+ * ```
+ *
  * @template-covariant T The type of the success value
  * @template-covariant E The type of the error value
  *
@@ -55,6 +66,17 @@ abstract readonly class Result
      * By default every Throwable is captured, including Error. With $exceptionClass,
      * only instances of that class or interface are captured.
      *
+     * Example:
+     * ```php
+     * $decode = fn (string $json): Result => Result::catch(
+     *     fn () => json_decode($json, associative: true, flags: JSON_THROW_ON_ERROR),
+     *     \JsonException::class,
+     * );
+     *
+     * $data = $decode('{"id": 1}'); // => Result::success(['id' => 1])
+     * $caught = $decode('{')->getErrorOrNull() instanceof \JsonException; // => true
+     * ```
+     *
      * @template TValue
      * @template TException of \Throwable = \Throwable
      * @param callable(): TValue $fn
@@ -81,6 +103,16 @@ abstract readonly class Result
      * Only null counts as absent. Falsy values such as '', 0, false, and [] become a
      * Success.
      *
+     * Example:
+     * ```php
+     * $ages = ['bob' => 0];
+     * $find = fn (string $name): ?int => $ages[$name] ?? null;
+     * $notFound = fn () => 'no such user';
+     *
+     * $bob = Result::fromNullable($find('bob'), $notFound); // => Result::success(0)
+     * $carol = Result::fromNullable($find('carol'), $notFound); // => Result::failure('no such user')
+     * ```
+     *
      * @template TValue
      * @template TError
      * @param TValue|null $value
@@ -105,13 +137,19 @@ abstract readonly class Result
      * If no Failure is yielded, binding() returns what the generator returns in a
      * Success. Use it to write a chain of flatMap() calls as sequential code.
      *
-     * Usage:
+     * Example:
      * ```php
-     * $result = Result::binding(function () use ($resultA, $resultB) {
-     *     $x = yield $resultA; // unwraps Success or short-circuits on Failure
-     *     $y = yield $resultB;
-     *     return $x + $y;
+     * $half = fn (int $n): Result => $n % 2 === 0 ? Result::success(intdiv($n, 2)) : Result::failure("$n is odd");
+     * $quarter = fn (int $n): Result => Result::binding(function () use ($half, $n) {
+     *     $a = yield $half($n);
+     *     assert(is_int($a)); // PHPStan types a yielded value as mixed
+     *     $b = yield $half($a); // stops here if $a is odd
+     *
+     *     return $b;
      * });
+     *
+     * $ok = $quarter(12); // => Result::success(3)
+     * $stopped = $quarter(6); // => Result::failure('3 is odd')
      * ```
      *
      * @template TValue
@@ -159,6 +197,13 @@ abstract readonly class Result
      * Otherwise returns a Failure with all the errors in input order. An empty list
      * gives a Success with an empty list.
      *
+     * Example:
+     * ```php
+     * $valid = Result::accumulate([Result::success(1), Result::success(2)]); // => Result::success([1, 2])
+     * $invalid = Result::accumulate([Result::success(1), Result::failure('a'), Result::failure('b')]);
+     * // => Result::failure(['a', 'b'])
+     * ```
+     *
      * @template T1
      * @template E1
      * @param list<Result<T1, E1>> $results
@@ -203,6 +248,13 @@ abstract readonly class Result
      * An empty list gives a Success with an empty list. Use accumulate() to get
      * every error instead.
      *
+     * Example:
+     * ```php
+     * $valid = Result::sequence([Result::success(1), Result::success(2)]); // => Result::success([1, 2])
+     * $invalid = Result::sequence([Result::success(1), Result::failure('a'), Result::failure('b')]);
+     * // => Result::failure('a')
+     * ```
+     *
      * @template T1
      * @template E1
      * @param list<Result<T1, E1>> $results
@@ -240,6 +292,16 @@ abstract readonly class Result
      * If both are Success, calls $transform with their values in argument order and
      * returns what $transform returns in a Success. Otherwise returns a Failure with
      * the errors in argument order, and $transform is not called.
+     *
+     * Example:
+     * ```php
+     * $describe = fn (string $name, int $age) => "$name ($age)";
+     *
+     * $label = Result::accumulate2(Result::success('Alice'), Result::success(30), $describe);
+     * // => Result::success('Alice (30)')
+     * $errors = Result::accumulate2(Result::failure('no name'), Result::failure('no age'), $describe);
+     * // => Result::failure(['no name', 'no age'])
+     * ```
      *
      * @template T1
      * @template T2
@@ -601,6 +663,18 @@ abstract readonly class Result
      * A Failure is returned unchanged, and $fn is not called. Use it to chain
      * operations that can each fail.
      *
+     * Example:
+     * ```php
+     * $parse = fn (string $s): Result => is_numeric($s)
+     *     ? Result::success((int) $s)
+     *     : Result::failure("not a number: $s");
+     * $even = fn (int $n): Result => $n % 2 === 0 ? Result::success($n) : Result::failure("$n is odd");
+     *
+     * $ok = $parse('4')->flatMap($even); // => Result::success(4)
+     * $odd = $parse('5')->flatMap($even); // => Result::failure('5 is odd')
+     * $invalid = $parse('five')->flatMap($even); // => Result::failure('not a number: five')
+     * ```
+     *
      * @template T1
      * @template E1
      * @param callable(T): Result<T1, E1> $fn
@@ -644,6 +718,15 @@ abstract readonly class Result
      *
      * The other callback is not called.
      *
+     * Example:
+     * ```php
+     * $onFailure = fn (string $error) => "failed: $error";
+     * $onSuccess = fn (int $value) => "got $value";
+     *
+     * $ok = Result::success(42)->fold($onFailure, $onSuccess); // => 'got 42'
+     * $failed = Result::failure('timeout')->fold($onFailure, $onSuccess); // => 'failed: timeout'
+     * ```
+     *
      * @template U
      * @param callable(E): U $onFailure
      * @param callable(T): U $onSuccess
@@ -668,6 +751,16 @@ abstract readonly class Result
      *
      * A Success is returned unchanged, and $fn is not called. Use it to try a
      * fallback that can itself fail, or to change the error type.
+     *
+     * Example:
+     * ```php
+     * $fromCache = fn (string $error): Result => $error === 'timeout'
+     *     ? Result::success('cached')
+     *     : Result::failure("no fallback for $error");
+     *
+     * $recovered = Result::failure('timeout')->recoverWith($fromCache); // => Result::success('cached')
+     * $failed = Result::failure('denied')->recoverWith($fromCache); // => Result::failure('no fallback for denied')
+     * ```
      *
      * @template T1
      * @template E1
@@ -723,6 +816,14 @@ abstract readonly class Result
      * Returns the inner Result if this is a Success whose value is a Result.
      *
      * Any other Result is returned unchanged. Only one level of nesting is removed.
+     *
+     * Example:
+     * ```php
+     * $inner = Result::success(Result::failure('inner'))->flatten(); // => Result::failure('inner')
+     * $once = Result::success(Result::success(Result::success(1)))->flatten();
+     * // => Result::success(Result::success(1))
+     * $plain = Result::success(1)->flatten(); // => Result::success(1)
+     * ```
      *
      * @return (T is never
      *     ? Result<never, E>

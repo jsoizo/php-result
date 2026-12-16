@@ -5,6 +5,27 @@ declare(strict_types=1);
 use PHPUnit\Framework\Assert;
 
 /**
+ * @param Closure(): void $fn
+ * @return list<array{int, string}>
+ */
+function errorsRaisedBy(Closure $fn): array
+{
+    $errors = [];
+    set_error_handler(static function (int $level, string $message) use (&$errors): bool {
+        $errors[] = [$level, $message];
+
+        return true;
+    });
+    try {
+        $fn();
+    } finally {
+        restore_error_handler();
+    }
+
+    return $errors;
+}
+
+/**
  * @return list<array{message: string, line: int, identifier?: string}>
  */
 function analyseFixture(string $fixture): array
