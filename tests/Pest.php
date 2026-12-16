@@ -60,3 +60,36 @@ function analyseFixture(string $fixture): array
 
     return $messages;
 }
+
+/**
+ * @return list<string> "<line> <identifier>" for every "// error: <identifier>" comment in the fixture
+ */
+function markedFixtureErrors(string $fixture): array
+{
+    $lines = file(dirname(__DIR__) . "/{$fixture}");
+    if ($lines === false) {
+        Assert::fail("Cannot read {$fixture}");
+    }
+
+    $marked = [];
+    foreach ($lines as $index => $source) {
+        if (preg_match('~// error: (\S+)~', $source, $match) === 1) {
+            $marked[] = ($index + 1) . " {$match[1]}";
+        }
+    }
+
+    return $marked;
+}
+
+/**
+ * @return list<string> "<line> <identifier>" for every error that PHPStan reports on the fixture
+ */
+function reportedFixtureErrors(string $fixture): array
+{
+    $reported = [];
+    foreach (analyseFixture($fixture) as $message) {
+        $reported[] = "{$message['line']} " . ($message['identifier'] ?? '');
+    }
+
+    return $reported;
+}

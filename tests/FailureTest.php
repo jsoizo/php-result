@@ -35,10 +35,16 @@ describe('Failure', function (): void {
     });
 
     describe('getOr', function (): void {
-        it('computes fallback from error', function (): void {
-            $result = Result::failure('error');
+        it('calls the callback once with the error and returns what it returns', function (): void {
+            $calls = [];
+            $fallback = Result::failure('error')->getOr(function (string $e) use (&$calls): int {
+                $calls[] = $e;
 
-            expect($result->getOr(fn ($e) => strlen($e)))->toBe(5);
+                return strlen($e);
+            });
+
+            expect($fallback)->toBe(5);
+            expect($calls)->toBe(['error']);
         });
     });
 
@@ -81,12 +87,17 @@ describe('Failure', function (): void {
     });
 
     describe('mapError', function (): void {
-        it('transforms error', function (): void {
-            $result = Result::failure('error')
-                ->mapError(fn ($e) => strtoupper($e));
+        it('calls the callback once with the error and wraps what it returns in a Failure', function (): void {
+            $calls = [];
+            $result = Result::failure('error')->mapError(function (string $e) use (&$calls): string {
+                $calls[] = $e;
+
+                return strtoupper($e);
+            });
 
             expect($result)->toBeInstanceOf(Failure::class);
             expect($result->getError())->toBe('ERROR');
+            expect($calls)->toBe(['error']);
         });
     });
 
@@ -155,22 +166,32 @@ describe('Failure', function (): void {
     });
 
     describe('recover', function (): void {
-        it('wraps the value computed from the error in a Success', function (): void {
-            $failure = Result::failure('error message');
-            $result = $failure->recover(fn ($e) => strlen($e));
+        it('calls the callback once with the error and wraps what it returns in a Success', function (): void {
+            $calls = [];
+            $result = Result::failure('error message')->recover(function (string $e) use (&$calls): int {
+                $calls[] = $e;
+
+                return strlen($e);
+            });
 
             expect($result)->toBeInstanceOf(Success::class);
             expect($result->getOrElse(0))->toBe(13);
+            expect($calls)->toBe(['error message']);
         });
     });
 
     describe('recoverWith', function (): void {
-        it('returns the Success that the callback computes from the error', function (): void {
-            $failure = Result::failure('error');
-            $result = $failure->recoverWith(fn ($e) => Result::success(strlen($e)));
+        it('calls the callback once with the error and returns the Success that it returns', function (): void {
+            $calls = [];
+            $result = Result::failure('error')->recoverWith(function (string $e) use (&$calls): Result {
+                $calls[] = $e;
+
+                return Result::success(strlen($e));
+            });
 
             expect($result)->toBeInstanceOf(Success::class);
             expect($result->getOrElse(0))->toBe(5);
+            expect($calls)->toBe(['error']);
         });
 
         it('returns the Failure that the callback computes from the error', function (): void {
@@ -196,10 +217,12 @@ describe('Failure', function (): void {
     });
 
     describe('tapError', function (): void {
-        it('calls the callback once with the error and returns the Failure unchanged', function (): void {
+        it('calls the callback once with the error, discards what it returns, and returns the Failure unchanged', function (): void {
             $calls = [];
-            $result = Result::failure('error message')->tapError(function ($e) use (&$calls): void {
+            $result = Result::failure('error message')->tapError(function (string $e) use (&$calls): string {
                 $calls[] = $e;
+
+                return 'discarded';
             });
 
             expect($result)->toBeInstanceOf(Failure::class);

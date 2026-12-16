@@ -202,7 +202,7 @@ final readonly class Failure extends Result
     /**
      * {@inheritDoc}
      *
-     * @param callable(T): void $fn
+     * @param callable(T): mixed $fn
      * @return Result<T, E>
      */
     public function tap(callable $fn): Result
@@ -213,7 +213,7 @@ final readonly class Failure extends Result
     /**
      * {@inheritDoc}
      *
-     * @param callable(E): void $fn
+     * @param callable(E): mixed $fn
      * @return Result<T, E>
      */
     public function tapError(callable $fn): Result

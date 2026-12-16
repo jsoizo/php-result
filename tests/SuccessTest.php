@@ -76,11 +76,17 @@ describe('Success', function (): void {
     });
 
     describe('map', function (): void {
-        it('transforms value', function (): void {
-            $result = Result::success(2)->map(fn ($x) => $x * 3);
+        it('calls the callback once with the value and wraps what it returns in a Success', function (): void {
+            $calls = [];
+            $result = Result::success(2)->map(function (int $x) use (&$calls): int {
+                $calls[] = $x;
+
+                return $x * 3;
+            });
 
             expect($result)->toBeInstanceOf(Success::class);
             expect($result->getOrElse(0))->toBe(6);
+            expect($calls)->toBe([2]);
         });
     });
 
@@ -100,12 +106,17 @@ describe('Success', function (): void {
     });
 
     describe('flatMap', function (): void {
-        it('returns the Success that the callback returns', function (): void {
-            $result = Result::success(2)
-                ->flatMap(fn ($x) => Result::success($x * 3));
+        it('calls the callback once with the value and returns the Success that it returns', function (): void {
+            $calls = [];
+            $result = Result::success(2)->flatMap(function (int $x) use (&$calls): Result {
+                $calls[] = $x;
+
+                return Result::success($x * 3);
+            });
 
             expect($result)->toBeInstanceOf(Success::class);
             expect($result->getOrElse(0))->toBe(6);
+            expect($calls)->toBe([2]);
         });
 
         it('returns the Failure that the callback returns', function (): void {
@@ -126,10 +137,16 @@ describe('Success', function (): void {
     });
 
     describe('getErrorOr', function (): void {
-        it('computes fallback from value', function (): void {
-            $result = Result::success(42);
+        it('calls the callback once with the value and returns what it returns', function (): void {
+            $calls = [];
+            $fallback = Result::success(42)->getErrorOr(function (int $v) use (&$calls): string {
+                $calls[] = $v;
 
-            expect($result->getErrorOr(fn ($v) => "no error for $v"))->toBe('no error for 42');
+                return "no error for $v";
+            });
+
+            expect($fallback)->toBe('no error for 42');
+            expect($calls)->toBe([42]);
         });
     });
 
@@ -173,10 +190,12 @@ describe('Success', function (): void {
     });
 
     describe('tap', function (): void {
-        it('calls the callback once with the value and returns the Success unchanged', function (): void {
+        it('calls the callback once with the value, discards what it returns, and returns the Success unchanged', function (): void {
             $calls = [];
-            $result = Result::success(42)->tap(function ($v) use (&$calls): void {
+            $result = Result::success(42)->tap(function (int $v) use (&$calls): string {
                 $calls[] = $v;
+
+                return 'discarded';
             });
 
             expect($result)->toBeInstanceOf(Success::class);

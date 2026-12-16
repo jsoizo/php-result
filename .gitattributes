@@ -4,6 +4,7 @@
 /tools export-ignore
 /.github export-ignore
 /AGENTS.md export-ignore
+/composer.lock export-ignore
 /phpunit.xml export-ignore
 /phpstan.neon export-ignore
 /.php-cs-fixer.dist.php export-ignore

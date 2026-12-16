@@ -773,9 +773,10 @@ abstract readonly class Result
     /**
      * Calls $fn with the success value and returns the Result unchanged.
      *
-     * $fn is not called for a Failure. Use it for side effects such as logging.
+     * $fn is not called for a Failure, and what $fn returns is discarded. Use tap()
+     * for side effects such as logging.
      *
-     * @param callable(T): void $fn
+     * @param callable(T): mixed $fn
      * @return Result<T, E>
      */
     abstract public function tap(callable $fn): Result;
@@ -783,9 +784,10 @@ abstract readonly class Result
     /**
      * Calls $fn with the error and returns the Result unchanged.
      *
-     * $fn is not called for a Success. Use it for side effects such as logging.
+     * $fn is not called for a Success, and what $fn returns is discarded. Use
+     * tapError() for side effects such as logging.
      *
-     * @param callable(E): void $fn
+     * @param callable(E): mixed $fn
      * @return Result<T, E>
      */
     abstract public function tapError(callable $fn): Result;
