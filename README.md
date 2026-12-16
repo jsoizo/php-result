@@ -192,8 +192,8 @@ Use `accumulate($results)` for a homogeneous list of same-typed Results; use `ac
 | `fold($onFailure, $onSuccess)` | Handle both cases and return a value |
 | `recover($fn)` | Recover from error with a value |
 | `recoverWith($fn)` | Recover from error with a Result |
-| `tap($fn)` | Execute side effect on success value, return same Result |
-| `tapError($fn)` | Execute side effect on error value, return same Result |
+| `tap($fn)` | Execute side effect on success value, return the Result unchanged |
+| `tapError($fn)` | Execute side effect on error value, return the Result unchanged |
 | `getOrNull()` | Get success value or null |
 | `getErrorOrNull()` | Get error value or null |
 | `flatten()` | Flatten nested `Result<Result<T, E1>, E2>` into `Result<T, E1\|E2>` |
