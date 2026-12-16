@@ -20,11 +20,17 @@ function accumulateN(array $results, callable $transform): Result
 }
 
 describe('Result::catch', function (): void {
-    it('returns Success on normal execution', function (): void {
-        $result = Result::catch(fn () => 42);
+    it('calls the callback once and wraps what it returns in a Success', function (): void {
+        $calls = 0;
+        $result = Result::catch(function () use (&$calls): int {
+            $calls++;
+
+            return 42;
+        });
 
         expect($result)->toBeInstanceOf(Success::class);
         expect($result->getOrElse(0))->toBe(42);
+        expect($calls)->toBe(1);
     });
 
     it('catches an exception and returns it in a Failure', function (): void {
@@ -381,12 +387,18 @@ describe('Result::sequence', function (): void {
 });
 
 describe('Result::accumulate2 to accumulate9', function (): void {
-    it('passes the values to transform in argument order when all are Success', function (int $arity): void {
+    it('calls transform once with the values in argument order when all are Success', function (int $arity): void {
         $values = range(1, $arity);
-        $result = accumulateN(array_map(Result::success(...), $values), fn (mixed ...$args): array => $args);
+        $calls = [];
+        $result = accumulateN(array_map(Result::success(...), $values), function (mixed ...$args) use (&$calls): array {
+            $calls[] = $args;
+
+            return $args;
+        });
 
         expect($result)->toBeInstanceOf(Success::class);
         expect($result->getOrNull())->toBe($values);
+        expect($calls)->toBe([$values]);
     })->with(range(2, 9));
 
     it('collects every error in argument order when all fail', function (int $arity): void {
