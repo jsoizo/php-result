@@ -23,10 +23,6 @@ function stringifyInt(int $value): string
     return (string) $value;
 }
 
-/**
- * @param int $value
- * @param ValidationError $error
- */
 function testFactoriesInferNeverSides(int $value, ValidationError $error): void
 {
     assertType('Jsoizo\Result\Success<int, never>', Result::success($value));
@@ -420,6 +416,34 @@ function testAccumulate2UnionsErrorTypes(Result $r1, Result $r2): void
     $accumulated = Result::accumulate2($r1, $r2, fn (string $a, int $b): string => $a);
 
     assertType('Jsoizo\Result\Result<string, non-empty-list<Jsoizo\Result\Tests\PHPStan\Data\DbError|Jsoizo\Result\Tests\PHPStan\Data\ValidationError>>', $accumulated);
+}
+
+/**
+ * @param Result<string, ValidationError> $r1
+ * @param Result<int, ValidationError> $r2
+ * @param Result<bool, ValidationError> $r3
+ * @param Result<float, ValidationError> $r4
+ * @param Result<\stdClass, ValidationError> $r5
+ * @param Result<DbError, ValidationError> $r6
+ * @param Result<\DateTimeImmutable, ValidationError> $r7
+ * @param Result<list<string>, ValidationError> $r8
+ */
+function testAccumulate3To8PassEachValueTypeToItsTransformSlot(
+    Result $r1,
+    Result $r2,
+    Result $r3,
+    Result $r4,
+    Result $r5,
+    Result $r6,
+    Result $r7,
+    Result $r8,
+): void {
+    assertType('Jsoizo\Result\Result<array{string, int, bool}, non-empty-list<Jsoizo\Result\Tests\PHPStan\Data\ValidationError>>', Result::accumulate3($r1, $r2, $r3, fn ($a, $b, $c) => [$a, $b, $c]));
+    assertType('Jsoizo\Result\Result<array{string, int, bool, float}, non-empty-list<Jsoizo\Result\Tests\PHPStan\Data\ValidationError>>', Result::accumulate4($r1, $r2, $r3, $r4, fn ($a, $b, $c, $d) => [$a, $b, $c, $d]));
+    assertType('Jsoizo\Result\Result<array{string, int, bool, float, stdClass}, non-empty-list<Jsoizo\Result\Tests\PHPStan\Data\ValidationError>>', Result::accumulate5($r1, $r2, $r3, $r4, $r5, fn ($a, $b, $c, $d, $e) => [$a, $b, $c, $d, $e]));
+    assertType('Jsoizo\Result\Result<array{string, int, bool, float, stdClass, Jsoizo\Result\Tests\PHPStan\Data\DbError}, non-empty-list<Jsoizo\Result\Tests\PHPStan\Data\ValidationError>>', Result::accumulate6($r1, $r2, $r3, $r4, $r5, $r6, fn ($a, $b, $c, $d, $e, $f) => [$a, $b, $c, $d, $e, $f]));
+    assertType('Jsoizo\Result\Result<array{string, int, bool, float, stdClass, Jsoizo\Result\Tests\PHPStan\Data\DbError, DateTimeImmutable}, non-empty-list<Jsoizo\Result\Tests\PHPStan\Data\ValidationError>>', Result::accumulate7($r1, $r2, $r3, $r4, $r5, $r6, $r7, fn ($a, $b, $c, $d, $e, $f, $g) => [$a, $b, $c, $d, $e, $f, $g]));
+    assertType('Jsoizo\Result\Result<array{string, int, bool, float, stdClass, Jsoizo\Result\Tests\PHPStan\Data\DbError, DateTimeImmutable, list<string>}, non-empty-list<Jsoizo\Result\Tests\PHPStan\Data\ValidationError>>', Result::accumulate8($r1, $r2, $r3, $r4, $r5, $r6, $r7, $r8, fn ($a, $b, $c, $d, $e, $f, $g, $h) => [$a, $b, $c, $d, $e, $f, $g, $h]));
 }
 
 /**
