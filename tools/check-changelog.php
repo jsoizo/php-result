@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-const SHIPPED_PATHS = ['src/', 'extension.neon'];
+const SHIPPED_PATHS = ['src/'];
 
 chdir(dirname(__DIR__));
 
@@ -95,7 +95,7 @@ fail(sprintf(
         %s
 
         Add an entry under "## [Unreleased]" (### Added / Changed / Deprecated / Removed / Fixed / Security)
-        for any change users can observe: new API, changed behavior, bug fixes, PHPStan rule changes.
+        for any change users can observe: new API, changed behavior, bug fixes, PHPDoc type changes.
         If nothing user-visible changed (internal refactoring), rerun with SKIP_CHANGELOG=1,
         or add the "skip-changelog" label to the pull request.
         MSG,
